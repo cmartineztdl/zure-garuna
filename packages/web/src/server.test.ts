@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ConfigSchema, Garuna } from "@zure-garuna/core";
+import { ConfigSchema, Garuna, VERSION } from "@zure-garuna/core";
 import { FakeEmbedder, tempDir } from "../../core/src/testing";
 import { createHandler } from "./server";
 
@@ -84,6 +84,18 @@ describe("server api", () => {
     expect(why.total).toBeCloseTo(why.base + why.bonus);
     expect(why.shared.length).toBeGreaterThan(0);
     expect((await call("/api/why", { method: "POST", body: JSON.stringify({ prompt: "x", id: "nope" }) })).status).toBe(404);
+
+    // The server says which version it is, and only leaves when it was given a way to.
+    const health = await (await call("/api/health", { token: null })).json();
+    expect(health.version).toBe(VERSION);
+    expect((await call("/api/shutdown", { method: "POST" })).status).toBe(404);
+    let asked = 0;
+    const stoppable = createHandler(g, TOKEN, PORT, () => void asked++);
+    const stop = (token: string) => stoppable(new Request(`http://127.0.0.1:${PORT}/api/shutdown`, { method: "POST", headers: { host: `127.0.0.1:${PORT}`, "x-garuna-token": token } }));
+    expect((await stop("wrong")).status).toBe(401);
+    expect(asked).toBe(0);
+    expect((await stop(TOKEN)).status).toBe(200);
+    expect(asked).toBe(1);
 
     const inj = await (await call("/api/inject", { method: "POST", body: JSON.stringify({ prompt: "run unit tests with bun", cwd: tempDir(), agent: "test" }) })).json();
     expect(inj.block).toContain("never jest");

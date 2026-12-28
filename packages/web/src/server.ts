@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { computeStats, dismissSuggestion, ensureToken, Garuna, noteHistory, readSuggestions, REJECT_REASON_TEXT, type Status, STATUSES, type StoredNote } from "@zure-garuna/core";
+import { computeStats, dismissSuggestion, ensureToken, Garuna, releaseModels, VERSION, noteHistory, readSuggestions, REJECT_REASON_TEXT, type Status, STATUSES, type StoredNote } from "@zure-garuna/core";
 
 const HTML_PATH = new URL("./dashboard.html", import.meta.url);
 const ICON_PATH = new URL("./garuna.svg", import.meta.url);
@@ -35,7 +35,7 @@ function readEvents(path: string, limit: number): unknown[] {
 }
 
 /** Builds the request handler (exported for tests). */
-export function createHandler(g: Garuna, token: string, port: number) {
+export function createHandler(g: Garuna, token: string, port: number, onShutdown?: () => void) {
   const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
   const html = () => readFileSync(HTML_PATH, "utf8").replace("__GARUNA_TOKEN__", token);
 
@@ -43,7 +43,7 @@ export function createHandler(g: Garuna, token: string, port: number) {
     const url = new URL(req.url);
     // DNS-rebinding guard: only answer to our own loopback host names.
     if (!allowedHosts.has(req.headers.get("host") ?? "")) return err(403, "bad host");
-    if (url.pathname === "/api/health") return json({ ok: true, store: g.config.storePath });
+    if (url.pathname === "/api/health") return json({ ok: true, store: g.config.storePath, version: VERSION });
     if (PAGES.test(url.pathname) && req.method === "GET")
       return new Response(html(), {
         headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self' 'unsafe-inline'; connect-src 'self'", "x-frame-options": "DENY" },
@@ -57,6 +57,12 @@ export function createHandler(g: Garuna, token: string, port: number) {
       const body = req.method === "GET" ? {} : ((await req.json().catch(() => ({}))) as Record<string, any>);
       const m = /^\/api\/notes\/([0-9A-Za-z_-]+)(?:\/(approve|reject|usage|undo))?$/.exec(url.pathname);
 
+      // A newer install asks the server it replaces to go (see ensureServer in core).
+      if (url.pathname === "/api/shutdown" && req.method === "POST") {
+        if (!onShutdown) return err(404, "not found");
+        onShutdown();
+        return json({ ok: true });
+      }
       if (url.pathname === "/api/inject" && req.method === "POST") {
         if (typeof body.prompt !== "string" || typeof body.cwd !== "string") return err(400, "prompt and cwd required");
         const session = typeof body.session === "string" ? body.session : undefined;
@@ -171,7 +177,9 @@ export async function serve(opts: ServeOptions = {}): Promise<{ url: string; sto
   const token = ensureToken(g.config);
   let server: ReturnType<typeof Bun.serve>;
   try {
-    server = Bun.serve({ hostname: "127.0.0.1", port, fetch: createHandler(g, token, port) });
+    // Answer first, then go; the model is freed before exit (Bun crashes on teardown otherwise).
+    const shutdown = () => void setTimeout(() => { server.stop(); g.close(); releaseModels().finally(() => process.exit(0)); }, 20);
+    server = Bun.serve({ hostname: "127.0.0.1", port, fetch: createHandler(g, token, port, shutdown) });
   } catch (e) {
     if ((e as { code?: string }).code === "EADDRINUSE") {
       g.close();

@@ -21,6 +21,9 @@ import {
   readClaudeTranscript,
   scopesFor,
   serverAlive,
+  serverVersion,
+  stopServer,
+  VERSION,
   STATUSES,
   type Status,
   type StoredNote,
@@ -32,14 +35,14 @@ import {
 import { claudeStatus, installClaude, installOpencode, legacyOpencodePluginPath, opencodePluginPath, uninstallClaude, uninstallOpencode } from "./agents";
 import { runSetup, terminalIO } from "./setup";
 
-const VERSION = "0.1.0";
 
 const HELP = `◖◗ Zure Garuna ${VERSION} — shared, inspectable memory for coding agents
 
 Usage: garuna <command> [options]
 
 Memory
-  list [--status inbox|active|superseded|rejected] [--scope S]   List notes (default: active + inbox)
+  list [--status inbox|active|superseded|rejected|archived] [--scope S]
+                                                                  List notes (default: active + inbox)
   inbox                                                           List notes waiting for review
   show <id>                                                       Show one note
   search <query> [--all]                                          Semantic search
@@ -133,8 +136,9 @@ async function doctorLines(opts: { skipModel?: boolean } = {}): Promise<string[]
     if (ex.provider === "claude-cli") lines.push(`${ok(!!Bun.which(ex.bin))} extractor     claude -p --model ${ex.model}`);
     else if (ex.provider === "none") lines.push("ok   extractor     none (learning disabled)");
     else lines.push(`ok   extractor     ${ex.provider}:${ex.model}`);
-    const alive = await serverAlive(cfg);
-    lines.push(`${alive ? "ok  " : "--  "} server        http://127.0.0.1:${cfg.server.port} ${alive ? "running" : "not running (starts automatically with agent sessions)"}`);
+    const sv = await serverVersion(cfg);
+    const stale = sv !== null && sv !== VERSION;
+    lines.push(`${sv === null ? "--  " : stale ? "FAIL" : "ok  "} server        http://127.0.0.1:${cfg.server.port} ${sv === null ? "not running (starts automatically with agent sessions)" : stale ? `running version ${sv || "0.1.0"}, this is ${VERSION}: ${sv ? "run `garuna serve` to replace it" : `stop it once with: kill $(lsof -t -iTCP:${cfg.server.port} -sTCP:LISTEN)`}` : "running"}`);
     const cs = claudeStatus();
     lines.push(`${cs === "none" ? "--  " : "ok  "} claude code   ${cs === "plugin" ? "plugin enabled" : cs === "settings" ? "hooks in settings.json" : "not connected (garuna setup)"}`);
     const oc = opencodePluginPath();
@@ -540,8 +544,15 @@ async function main(argv: string[]): Promise<void> {
     case "serve":
     case "ui": {
       const { serve } = await import("@zure-garuna/web");
-      const s = await serve({ port: o.port ? Number(o.port) : undefined, quiet: o.quiet });
       const cfg = loadConfig();
+      // A server left running by another version (after an upgrade) is replaced, not joined.
+      const at = { ...cfg, server: { port: o.port ? Number(o.port) : cfg.server.port } };
+      const running = await serverVersion(at);
+      if (running !== null && running !== VERSION && !(await stopServer(at))) {
+        if (o.quiet) return;
+        fail(`a garuna server from version ${running || "0.1.0"} is running on port ${at.server.port} and can't be asked to stop. Stop it once by hand:\n  kill $(lsof -t -iTCP:${at.server.port} -sTCP:LISTEN)`);
+      }
+      const s = await serve({ port: o.port ? Number(o.port) : undefined, quiet: o.quiet });
       const url = s?.url ?? `http://127.0.0.1:${o.port ?? cfg.server.port}/`;
       if (!s && !(await serverAlive({ ...cfg, server: { port: o.port ? Number(o.port) : cfg.server.port } }))) fail("port in use by something else");
       if (!s && !o.quiet) out(`garuna server already running → ${url}`);

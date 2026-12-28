@@ -1,7 +1,11 @@
 import { spawn } from "node:child_process";
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import pkg from "../package.json" with { type: "json" };
 import type { Config } from "./config";
+
+/** The version of this code (every package shares one). */
+export const VERSION: string = pkg.version;
 
 /** Shared secret between the local server and its clients (hooks, dashboard). */
 export function tokenPath(cfg: Config): string {
@@ -54,6 +58,46 @@ export async function serverAlive(cfg: Config, timeoutMs = 300): Promise<boolean
   } catch {
     return false;
   }
+}
+
+/** The version of the server that answers: null when none does, "" for one from before versions were reported (0.1.0). */
+export async function serverVersion(cfg: Config, timeoutMs = 300): Promise<string | null> {
+  try {
+    const res = await fetch(`${serverUrl(cfg)}/api/health`, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!res.ok) return null;
+    const v = ((await res.json().catch(() => ({}))) as { version?: unknown }).version;
+    return typeof v === "string" ? v : "";
+  } catch {
+    return null;
+  }
+}
+
+/** Asks the running server to exit. True once nothing answers on the port; false if it can't be asked (0.1.0) or won't go. */
+export async function stopServer(cfg: Config, waitMs = 1500): Promise<boolean> {
+  if ((await callServer(cfg, "/api/shutdown", {}, 500)) === null) return false;
+  for (const end = Date.now() + waitMs; Date.now() < end; ) {
+    if (!(await serverAlive(cfg, 100))) return true;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return false;
+}
+
+/**
+ * Makes sure the server that answers runs this version. After an upgrade the old process would
+ * otherwise keep answering hooks with the old code, and serve the new dashboard over the old
+ * routes. `start` launches a server (detached). "stale": another version answers and can't be
+ * asked to stop; it is left alone and callers fall back to working in-process.
+ */
+export async function ensureServer(cfg: Config, start: () => void, timeoutMs = 200): Promise<"running" | "started" | "replaced" | "stale"> {
+  const v = await serverVersion(cfg, timeoutMs);
+  if (v === VERSION) return "running";
+  if (v === null) {
+    start();
+    return "started";
+  }
+  if (!(await stopServer(cfg))) return "stale";
+  start();
+  return "replaced";
 }
 
 /** Fire-and-forget: runs `argv` detached from the calling process (hooks must return fast). */

@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { callServer, type Config, Garuna, isDenied, loadConfig, selfCommand, serverAlive, spawnDetached, staleSessions, Store, takeLearnedNotice, type TrackedSession, trackSession } from "@zure-garuna/core";
+import { callServer, type Config, ensureServer as ensureRunning, Garuna, isDenied, loadConfig, selfCommand, spawnDetached, staleSessions, Store, takeLearnedNotice, type TrackedSession, trackSession } from "@zure-garuna/core";
 
 /** Subset of Claude Code's hook stdin we rely on. Extra fields are ignored. */
 export interface HookInput {
@@ -63,7 +63,7 @@ function logError(cfg: Config | null, err: unknown): void {
 }
 
 async function ensureServer(cfg: Config, spawn: Spawn): Promise<void> {
-  if (!(await serverAlive(cfg, 200))) spawn([...selfCommand(), "serve", "--quiet"]);
+  await ensureRunning(cfg, () => spawn([...selfCommand(), "serve", "--quiet"]));
 }
 
 /** Output for UserPromptSubmit: JSON additionalContext, or nothing. */
