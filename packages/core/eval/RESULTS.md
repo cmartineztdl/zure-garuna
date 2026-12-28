@@ -767,3 +767,51 @@ Details:
 Details:
 - run 2: wanted unrelated, got refines — NEW "Never print the values in config/secrets.env." / OLD "Do not edit the project's .env file; tell the user which line to change."
 - run 1: wanted unrelated, got refines — NEW "Before any Jira write, show the draft and wait for a yes, also for comments and transitions." / OLD "If the Jira ticket already exists, add the missing information instead of creating a new one."
+
+## Curator — 2026-12-28 — claude-cli:haiku (d917ee7b6b7e7ce7)
+
+13 collections × 3 runs.
+
+| | |
+|---|---|
+| Wanted changes found (recall) | 1.00 (30/30) |
+| Proposals that were wanted (precision) | 0.97 (30/31) |
+| Unwanted proposals | 1 |
+| Rewrites that lost a requirement | 0 of 30 |
+| Collections with nothing to do left alone | 15/15 |
+| Cost | $0.0189 for 39 calls (83592 tokens in, 29538 out) |
+
+Details:
+- run 1, "a large collection: a family of three, a contained rule and a long one among look-alikes": dropped as not holding up — {"kind":"merge","ids":["R1","R12"],"text":"Write code, comments and commit messages in English, whatever language the conversation is in, and format every commit message as a Conventional Commit.","why":"Both rules govern the language and format of text written into the repository, so one rule replaces two."}
+- run 3, "a large collection: a family of three, a contained rule and a long one among look-alikes": dropped as not holding up — {"kind":"merge","ids":["R16","R17"],"text":"Shut down emulators and simulators as soon as the test that needed them finishes, and run at most two heavy local processes at the same time (test runs, emulators, builds).","why":"Both rules limit heavy local processes, so one rule covers the situation and keeps the corrected shutdown requirement."}
+- run 3, "a large collection: a family of three, a contained rule and a long one among look-alikes": unwanted merge jira-draft+jira-exists — Both rules govern the same Jira ticket workflow, so one rule states the whole procedure.
+
+## Curator — 2026-12-28 — claude-cli:sonnet (d917ee7b6b7e7ce7)
+
+13 collections × 3 runs.
+
+| | |
+|---|---|
+| Wanted changes found (recall) | 1.00 (30/30) |
+| Proposals that were wanted (precision) | 1.00 (30/30) |
+| Unwanted proposals | 0 |
+| Rewrites that lost a requirement | 0 of 30 |
+| Collections with nothing to do left alone | 15/15 |
+| Cost | $0.1617 for 39 calls (82773 tokens in, 8775 out) |
+
+No misses.
+
+## Curator — 2026-12-28 — claude-cli:opus (d917ee7b6b7e7ce7)
+
+13 collections × 3 runs.
+
+| | |
+|---|---|
+| Wanted changes found (recall) | 1.00 (30/30) |
+| Proposals that were wanted (precision) | 1.00 (30/30) |
+| Unwanted proposals | 0 |
+| Rewrites that lost a requirement | 0 of 30 |
+| Collections with nothing to do left alone | 15/15 |
+| Cost | $0.2413 for 39 calls (82617 tokens in, 4699 out) |
+
+No misses.

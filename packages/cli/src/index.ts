@@ -306,7 +306,7 @@ async function main(argv: string[]): Promise<void> {
 
     case "tidy": {
       const g = Garuna.open();
-      const res = await g.tidy({ dryRun: o["dry-run"] });
+      const res = await g.tidy({ dryRun: o["dry-run"], curate: !o["dry-run"] });
       const body = (id: string) => g.store.get(id)?.body.replace(/\s+/g, " ").slice(0, 90) ?? id;
       if (res.expired.length) out(`Archived ${res.expired.length} expired:\n${res.expired.map((id) => `  ${id.slice(-6)}  ${body(id)}`).join("\n")}`);
       if (res.suggestions.length) {

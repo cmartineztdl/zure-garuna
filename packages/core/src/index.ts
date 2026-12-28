@@ -16,4 +16,5 @@ export * from "./sessions";
 export * from "./stats";
 export * from "./background";
 export * from "./action";
+export * from "./curate";
 export * from "./tidy";

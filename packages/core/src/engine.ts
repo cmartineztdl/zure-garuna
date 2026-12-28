@@ -221,7 +221,7 @@ export class Garuna {
   }
 
   /** Upkeep of the whole memory; see tidy.ts. */
-  async tidy(opts: { dryRun?: boolean } = {}): Promise<TidyResult> {
+  async tidy(opts: { dryRun?: boolean; curate?: boolean } = {}): Promise<TidyResult> {
     await this.index.sync();
     const res = await tidy({ store: this.store, index: this.index, embedder: this.embedder, llm: this.llm }, this.config, opts);
     await this.index.sync();

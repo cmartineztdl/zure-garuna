@@ -2,8 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigSchema } from "./config";
+import { curate, type CurateRule } from "./curate";
 import { Garuna } from "./engine";
-import type { LLM } from "./extract";
+import { createLLM, type LLM, modelFor } from "./extract";
 import { triggerHit } from "./retrieve";
 import { GIVEN_MAX_AGE_MS, givenTo, pruneGiven, recordGiven } from "./sessions";
 import { computeStats, spread } from "./stats";
@@ -326,5 +327,75 @@ describe("a rule is given once per session", () => {
     recordGiven(g.store, "older", ["C"], now - 2 * GIVEN_MAX_AGE_MS);
     g.alwaysBlock(repo(), { agent: "claude-code", session: "new" });
     expect(g.store.listState("given-").map((e) => e.key)).toEqual(["given-recent"]);
+  });
+});
+
+describe("the curator", () => {
+  const rule = (id: string, body: string, over: Partial<CurateRule> = {}): CurateRule => ({ id, scope: "global", body, always: false, given: 2, sessions: 2, corrected: 0, ageDays: 30, ...over });
+  const answers = (proposals: unknown[]): LLM => ({ name: "fixed", complete: async () => JSON.stringify({ proposals }) });
+  const long = "When you install the dependencies, and this came up many times before, always use pnpm install with the --frozen-lockfile flag so the lockfile stays as it is.";
+
+  test("keeps only proposals that hold up, the ones that save the most context first", async () => {
+    const rules = [
+      rule("A", "Never push to main; open a pull request."),
+      rule("B", "Every change to main goes through a pull request."),
+      rule("C", long, { given: 20 }),
+      rule("D", "Use npm here.", { scope: "project:x/y" }),
+      rule("E", "Stop the dev server when done.", { corrected: 2 }),
+      rule("F", "Reply in Spanish.", { always: true }),
+      rule("G", "Reply in English."),
+    ];
+    const got = await curate(
+      answers([
+        { kind: "merge", ids: ["R1", "R2"], text: "Never push to main: every change goes through a pull request.", why: "Two rules say the same." },
+        { kind: "shorten", ids: ["R3"], text: "Install dependencies with pnpm install --frozen-lockfile.", why: "Same rule in a third of the words." },
+        { kind: "merge", ids: ["R1", "R4"], text: "x", why: "a rule can be in one proposal only, and scopes differ" },
+        { kind: "shorten", ids: ["R4"], text: "Use npm in this repository.", why: "not shorter" },
+        { kind: "retire", ids: ["R5"], why: "the agent was corrected on it" },
+        { kind: "merge", ids: ["R6", "R7"], text: "Reply.", why: "an always rule with one that is not" },
+        { kind: "retire", ids: ["R99"], why: "no such rule" },
+        { kind: "conflict", ids: ["R6", "R7"], why: "They ask for different languages." },
+      ]),
+      rules,
+    );
+    expect(got.map((p) => [p.kind, p.ids.join("+")])).toEqual([["conflict", "F+G"], ["shorten", "C"], ["merge", "A+B"]]);
+    expect(got[1]!.saves).toBeGreaterThan(got[2]!.saves);
+  });
+
+  test("tidy turns what it proposes into inbox notes and suggestions, and does not propose it twice", async () => {
+    const g = open(answers([
+      { kind: "shorten", ids: ["R1"], text: "Install dependencies with pnpm install --frozen-lockfile.", why: "Same rule, shorter." },
+      { kind: "retire", ids: ["R2"], why: "It was for a migration that is done." },
+    ]));
+    const a = g.store.create({ body: long, scope: "global" });
+    g.store.update(a.meta.id, (d) => void (d.meta.triggers = ["pnpm"]));
+    const b = g.store.create({ body: "For the March migration rename the column legacy_id.", scope: "global" });
+    const res = await g.tidy({ curate: true });
+    expect(res.proposals).toMatchObject([{ kind: "shorten", replaces: [a.meta.id] }]);
+    const note = g.store.get(res.proposals[0]!.id!)!;
+    expect(note.meta).toMatchObject({ status: "inbox", supersedes: [a.meta.id], triggers: ["pnpm"], source: { agent: "tidy" } });
+    expect(note.meta.reason).toContain("Same rule, shorter.");
+    expect(res.suggestions).toMatchObject([{ kind: "retire", id: b.meta.id, detail: "It was for a migration that is done." }]);
+    expect(g.store.get(a.meta.id)!.meta.status).toBe("active"); // nothing changes until it is approved
+
+    const again = await g.tidy({ curate: true });
+    expect(again.proposals).toHaveLength(0);
+    // Automatic runs do it once every `everyDays`.
+    const asked: string[] = [];
+    const counting: LLM = { name: "c", complete: async (_s, _u, purpose) => (asked.push(purpose ?? ""), JSON.stringify({ proposals: [] })) };
+    const g2 = Garuna.open({ config: g.config, embedder: new FakeEmbedder(), llm: counting });
+    await g2.tidy();
+    expect(asked).toEqual([]);
+  });
+
+  test("a kind of call can use another model of the same provider", () => {
+    const cfg = ConfigSchema.parse({ extractor: { provider: "claude-cli", model: "small", models: { curate: "large", tidy: "medium" } } }).extractor;
+    if (cfg.provider === "none") throw new Error("unreachable");
+    expect(["extract", "curate", "merge", "reconcile", undefined].map((p) => modelFor(cfg, p))).toEqual(["small", "large", "medium", "medium", "small"]);
+    expect(createLLM(cfg)!.name).toBe("claude-cli:small");
+    // Left at its defaults, the curator gets a stronger model than the rest.
+    const dflt = ConfigSchema.parse({}).extractor;
+    if (dflt.provider === "none") throw new Error("unreachable");
+    expect([modelFor(dflt, "extract"), modelFor(dflt, "curate")]).toEqual(["haiku", "sonnet"]);
   });
 });

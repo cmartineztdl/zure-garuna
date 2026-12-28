@@ -10,6 +10,7 @@
     "eval:retrieval": "bun eval/retrieval.ts",
     "eval:extraction": "bun eval/extraction.ts",
     "eval:judge": "bun eval/judge.ts",
+    "eval:curate": "bun eval/curate.ts",
     "eval:adherence": "bun eval/adherence.ts",
     "bench": "bun eval/bench.ts"
   },

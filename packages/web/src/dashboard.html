@@ -666,7 +666,7 @@ function costSection(us, tile) {
       h("tbody", {}, us.sessions.slice(0, state.allSessions ? 100 : 15).map((x) => h("tr", {}, h("td", { title: x.session }, h("span", { class: "score" }, x.session.slice(0, 8))), h("td", {}, x.agent), h("td", {}, x.project || "–"), h("td", { class: "n" }, x.notes), h("td", { class: "n" }, x.chars.toLocaleString()), h("td", { class: "n" }, x.words.toLocaleString()), h("td", { class: "n" }, h("b", {}, "~" + k(x.tokens))), h("td", { class: "n" }, new Date(x.last).toLocaleString([], { dateStyle: "short", timeStyle: "short" })))))) : null,
     us.sessions.length > 15 && !state.allSessions ? h("button", { class: "linkbtn", onclick: () => { state.allSessions = true; render(); } }, `Show ${Math.min(100, us.sessions.length) - 15} more sessions`) : null];
 }
-const PURPOSE = { extract: "Reading sessions for lessons", judge: "Comparing a lesson with existing rules", examples: "Writing example prompts", amend: "Adding to an existing rule", translate: "Translating rules", merge: "Tidy: merging rules", reword: "Tidy: rewording a rule", generalise: "Tidy: one rule for several projects", reconcile: "Writing one rule from two" };
+const PURPOSE = { extract: "Reading sessions for lessons", judge: "Comparing a lesson with existing rules", examples: "Writing example prompts", amend: "Adding to an existing rule", translate: "Translating rules", curate: "Tidy: reviewing the whole collection", merge: "Tidy: merging rules", reword: "Tidy: rewording a rule", generalise: "Tidy: one rule for several projects", reconcile: "Writing one rule from two" };
 
 function renderActivity(list) {
   const byId = Object.fromEntries(state.notes.map((n) => [n.meta.id, n]));
@@ -760,9 +760,9 @@ function decisionCard(sg) {
   if (sg.kind === "conflict" && other)
     return h("div", { class: "card" }, h("div", { class: "proposal" }, "Two rules disagree", h("small", {}, " · choose how to end with one")), chooser(n, other, { leave: dismiss }));
   const remove = runThen(() => api(`/api/notes/${sg.id}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) }).then(() => api("/api/suggestions/dismiss", { method: "POST", body: JSON.stringify({ id: sg.id, kind: sg.kind }) })));
-  const unused = sg.kind === "unused";
+  const unused = sg.kind === "unused" || sg.kind === "retire";
   return h("div", { class: "card" },
-    h("div", { class: "proposal" }, unused ? "A rule nobody needed" : "A rule used in almost every session"), h("div", { class: "body" }, n.body),
+    h("div", { class: "proposal" }, sg.kind === "retire" ? "A rule the collection may not need" : unused ? "A rule nobody needed" : "A rule used in almost every session"), h("div", { class: "body" }, n.body),
     h("div", { class: "reason" }, sg.detail),
     h("div", { class: "choose" },
       h("button", { class: "opt", onclick: remove }, h("b", {}, unused ? "Remove it" : "Remove it from here"), h("small", {}, unused ? "It stops being used and stays in Retired." : "Do this after writing it in the file it names; it stays in Retired.")),

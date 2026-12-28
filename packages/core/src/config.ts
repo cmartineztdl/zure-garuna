@@ -8,24 +8,34 @@ import { DEFAULT_RETRIEVAL } from "./retrieve";
 
 const expandHome = (p: string) => (p === "~" || p.startsWith("~/") ? join(homedir(), p.slice(1)) : p);
 
+/**
+ * `models`: another model of the same provider for one kind of call, by what the call is for:
+ * extract, judge, examples, amend, translate, curate, or `tidy` (merge, reword, generalise,
+ * reconcile). Anything not named uses `model`.
+ */
+const models = z.record(z.string(), z.string()).default({});
+
 export const ProviderSchema = z.discriminatedUnion("provider", [
-  z.object({ provider: z.literal("claude-cli"), model: z.string().default("haiku"), bin: z.string().default("claude") }),
+  z.object({ provider: z.literal("claude-cli"), model: z.string().default("haiku"), bin: z.string().default("claude"), models }),
   z.object({
     provider: z.literal("anthropic"),
     model: z.string().default("claude-haiku-5-5"),
     apiKeyEnv: z.string().default("ANTHROPIC_API_KEY"),
     baseUrl: z.string().optional(),
+    models,
   }),
   z.object({
     provider: z.literal("ollama"),
     model: z.string().default("qwen2.5:7b"),
     baseUrl: z.string().default("http://127.0.0.1:11434"),
+    models,
   }),
   z.object({
     provider: z.literal("openai-compatible"),
     model: z.string(),
     baseUrl: z.string(),
     apiKeyEnv: z.string().default("OPENAI_API_KEY"),
+    models,
   }),
   z.object({ provider: z.literal("none") }),
 ]);
@@ -108,7 +118,7 @@ export const ConfigSchema = z.object({
       hold: z.array(z.string()).default(["^mcp__.*(send|post|publish|reply|comment|create_event|schedule)"]),
     })
     .prefault({}),
-  extractor: ProviderSchema.default({ provider: "claude-cli", model: "haiku", bin: "claude" }),
+  extractor: ProviderSchema.default({ provider: "claude-cli", model: "haiku", bin: "claude", models: {} }),
   /**
    * Upkeep (`garuna tidy`, and at most once a day after learning): unused notes are suggested
    * for archiving, rules that keep being corrected get a proposed rewording, near-duplicates a
@@ -128,6 +138,21 @@ export const ConfigSchema = z.object({
       generaliseProjects: z.number().int().min(2).default(3),
       /** Model-written proposals per run. */
       maxProposals: z.number().int().min(0).default(5),
+      /**
+       * The curator: the model reads the whole collection with how each rule is used and
+       * proposes merges, shorter wordings and rules to retire. Automatic runs do it every
+       * `everyDays`; `garuna tidy` and the dashboard button do it every time.
+       */
+      curate: z
+        .object({
+          enabled: z.boolean().default(true),
+          everyDays: z.number().int().positive().default(7),
+          /** Changes proposed per run, the ones that save the most context first. */
+          max: z.number().int().min(0).default(5),
+          /** Collections larger than this are cut to the rules that cost the most context. */
+          maxRules: z.number().int().positive().default(250),
+        })
+        .prefault({}),
     })
     .prefault({}),
   privacy: z

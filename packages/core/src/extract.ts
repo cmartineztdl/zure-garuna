@@ -210,6 +210,25 @@ function requireEnv(name: string): string {
   return v;
 }
 
+const TIDY_TASKS = new Set(["merge", "reword", "generalise", "reconcile"]);
+
+/**
+ * Where the provider's small default model is not the right one. The curator reads the whole
+ * collection and its proposals are reviewed by a person, so precision matters more than price
+ * (eval/RESULTS.md, Curator). Only when the provider's own model was left at its default.
+ */
+const BETTER: Record<string, { from: string; curate: string }> = {
+  "claude-cli": { from: "haiku", curate: "sonnet" },
+  anthropic: { from: "claude-haiku-5-5", curate: "claude-sonnet-5-6" },
+};
+
+/** The model for one kind of call: the one configured for it, else the provider's model. */
+export function modelFor(cfg: Exclude<ProviderConfig, { provider: "none" }>, purpose?: string): string {
+  if (!purpose) return cfg.model;
+  const better = BETTER[cfg.provider];
+  return cfg.models?.[purpose] ?? (TIDY_TASKS.has(purpose) ? cfg.models?.tidy : undefined) ?? (purpose === "curate" && better?.from === cfg.model ? better.curate : cfg.model);
+}
+
 export function createLLM(cfg: ProviderConfig): LLM | null {
   switch (cfg.provider) {
     case "none":
@@ -220,7 +239,7 @@ export function createLLM(cfg: ProviderConfig): LLM | null {
         async complete(system, user, purpose) {
           const proc = Bun.spawn(
             [
-              cfg.bin, "-p", "--model", cfg.model, "--output-format", "json",
+              cfg.bin, "-p", "--model", modelFor(cfg, purpose), "--output-format", "json",
               "--no-session-persistence", "--system-prompt", system, "--tools", "",
               "--disable-slash-commands", "--strict-mcp-config",
             ],
@@ -248,13 +267,13 @@ export function createLLM(cfg: ProviderConfig): LLM | null {
           const apiKey = process.env[cfg.apiKeyEnv];
           const client = new Anthropic({ ...(apiKey ? { apiKey } : {}), ...(cfg.baseUrl ? { baseURL: cfg.baseUrl } : {}), timeout: TIMEOUT_MS });
           const res = await client.messages.create({
-            model: cfg.model,
+            model: modelFor(cfg, purpose),
             max_tokens: 16000,
             output_config: { effort: "low" }, // short structured extraction
             system,
             messages: [{ role: "user", content: user }],
           });
-          this.onUsage?.({ model: res.model ?? cfg.model, input: num(res.usage?.input_tokens), output: num(res.usage?.output_tokens), cacheRead: num(res.usage?.cache_read_input_tokens), cacheWrite: num(res.usage?.cache_creation_input_tokens), purpose });
+          this.onUsage?.({ model: res.model ?? modelFor(cfg, purpose), input: num(res.usage?.input_tokens), output: num(res.usage?.output_tokens), cacheRead: num(res.usage?.cache_read_input_tokens), cacheWrite: num(res.usage?.cache_creation_input_tokens), purpose });
           if (res.stop_reason === "refusal") throw new Error("anthropic: request refused");
           return res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
         },
@@ -264,12 +283,12 @@ export function createLLM(cfg: ProviderConfig): LLM | null {
         name: `ollama:${cfg.model}`,
         async complete(system, user, purpose) {
           const r = await postJson(`${cfg.baseUrl}/api/chat`, {
-            model: cfg.model,
+            model: modelFor(cfg, purpose),
             stream: false,
             format: "json",
             messages: [{ role: "system", content: system }, { role: "user", content: user }],
           });
-          this.onUsage?.({ model: cfg.model, input: num(r.prompt_eval_count), output: num(r.eval_count), purpose });
+          this.onUsage?.({ model: modelFor(cfg, purpose), input: num(r.prompt_eval_count), output: num(r.eval_count), purpose });
           return r.message?.content ?? "";
         },
       };
@@ -279,10 +298,10 @@ export function createLLM(cfg: ProviderConfig): LLM | null {
         async complete(system, user, purpose) {
           const r = await postJson(
             `${cfg.baseUrl.replace(/\/$/, "")}/chat/completions`,
-            { model: cfg.model, messages: [{ role: "system", content: system }, { role: "user", content: user }] },
+            { model: modelFor(cfg, purpose), messages: [{ role: "system", content: system }, { role: "user", content: user }] },
             { authorization: `Bearer ${requireEnv(cfg.apiKeyEnv)}` },
           );
-          this.onUsage?.({ model: r.model ?? cfg.model, input: num(r.usage?.prompt_tokens), output: num(r.usage?.completion_tokens), purpose });
+          this.onUsage?.({ model: r.model ?? modelFor(cfg, purpose), input: num(r.usage?.prompt_tokens), output: num(r.usage?.completion_tokens), purpose });
           return r.choices?.[0]?.message?.content ?? "";
         },
       };

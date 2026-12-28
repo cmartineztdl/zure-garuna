@@ -170,6 +170,12 @@ in `config.ts`) and were tuned by `extraction-eval`:
 - `retrieval.{scoring, calMin, relMargin, topK, minScore, zMin, lexWeight, lexShort, smallPool, smallPoolMinScore, projectBoost, maxInjectChars, maxPromptChars, followupMaxWords}`
 - `learn.{language, enabled, autoWriteThreshold, reviewBroad, dedupeThreshold, conflictThreshold, judgeTopK, feedbackExamples, examples.{enabled, languages, backfillPerRun}, minUserMessages, maxTranscriptChars, maxWindows}`
 - `extractor`
+- `extractor.models.<purpose>`: another model of the same provider for one
+  kind of call (`extract`, `judge`, `examples`, `amend`, `translate`,
+  `curate`, `tidy`)
+- `tidy.curate.{enabled, everyDays, max, maxRules}`: the curator pass
+  (`packages/core/src/curate.ts`); changes to its prompt need
+  `bun run eval:curate` numbers
 - `costs.<model>.{input, output}`: USD per million tokens, for providers that
   report tokens but no cost (see `computeStats`)
 - `privacy.{denylist, redact}`

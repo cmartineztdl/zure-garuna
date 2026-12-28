@@ -102,7 +102,7 @@ export function createHandler(g: Garuna, token: string, port: number) {
         return json({ now: Date.now(), fired });
       }
       if (url.pathname === "/api/tidy" && req.method === "POST") {
-        const res = await g.tidy();
+        const res = await g.tidy({ curate: true });
         return json({ expired: res.expired.length, suggestions: res.suggestions.length, proposals: res.proposals.filter((p) => p.id).length });
       }
       if (url.pathname === "/api/links" && req.method === "GET") return json({ links: await g.links() });

@@ -1,4 +1,5 @@
 import type { Config } from "./config";
+import { type CurateRule, curate } from "./curate";
 import type { Embedder } from "./embed";
 import { ALWAYS_TAG } from "./engine";
 import { fixedLanguage, type LLM, parseJsonObject, translateRules } from "./extract";
@@ -18,8 +19,9 @@ export interface Suggestion {
   /**
    * unused: not injected for a long time. graduate: injected so often it could be a static rule
    * file entry. conflict: another active rule covers the same thing and disagrees with it.
+   * retire: the curator found it is not needed (another rule says it all, or it was a one-off).
    */
-  kind: "unused" | "graduate" | "conflict";
+  kind: "unused" | "graduate" | "conflict" | "retire";
   detail: string;
   /** conflict: the rule it disagrees with. */
   other?: string;
@@ -28,7 +30,7 @@ export interface Suggestion {
 export interface Proposal {
   /** The inbox note that was written (absent on a dry run). */
   id?: string;
-  kind: "reword" | "merge" | "generalise";
+  kind: "reword" | "merge" | "generalise" | "shorten";
   replaces: string[];
   reason: string;
   text?: string;
@@ -82,7 +84,7 @@ const short = (n: StoredNote) => n.meta.id.slice(-6);
 export async function tidy(
   deps: { store: Store; index: NoteIndex; embedder: Embedder; llm: LLM | null },
   config: Pick<Config, "tidy"> & { learn?: { language?: string } },
-  opts: { dryRun?: boolean; now?: number } = {},
+  opts: { dryRun?: boolean; now?: number; curate?: boolean } = {},
 ): Promise<TidyResult> {
   const cfg = config.tidy;
   const now = opts.now ?? Date.now();
@@ -205,10 +207,74 @@ export async function tidy(
       break;
     }
   }
+  // The curator: the whole collection at once. After the heuristics, on the rules they left
+  // alone, so a rule gets one proposal at a time.
+  const cur = cfg.curate;
+  const wanted = opts.curate ?? now - (store.getState<{ at: number }>("curate-mark")?.at ?? 0) >= cur.everyDays * DAY;
+  let curated = 0;
+  if (deps.llm && cur.enabled && cur.max > 0 && wanted && !opts.dryRun) {
+    const busy = new Set([...taken, ...proposals.flatMap((p) => p.replaces), ...kept.flatMap((s) => [s.id, ...(s.other ? [s.other] : [])])]);
+    const cost = (n: StoredNote) => n.body.length * ((usage[n.meta.id]?.d30 ?? 0) + 1);
+    const pool = active.filter((n) => !busy.has(n.meta.id)).sort((a, b) => cost(b) - cost(a)).slice(0, cur.maxRules);
+    const rules: CurateRule[] = pool.map((n) => ({
+      id: n.meta.id,
+      scope: n.meta.scope,
+      body: n.body,
+      always: n.meta.tags.includes(ALWAYS_TAG),
+      given: usage[n.meta.id]?.d30 ?? 0,
+      sessions: usage[n.meta.id]?.sessions ?? 0,
+      corrected: ineffective.get(n.meta.id) ?? 0,
+      ageDays: Math.round((now - Date.parse(n.meta.created)) / DAY),
+    }));
+    try {
+      for (const c of await curate(deps.llm, rules, { max: cur.max, language: fixedLanguage(config.learn?.language) || undefined })) {
+        const group = c.ids.flatMap((id) => store.get(id) ?? []);
+        const first = group[0]!;
+        if (c.kind === "retire" || c.kind === "conflict") {
+          const other = c.kind === "conflict" ? group[1]!.meta.id : undefined;
+          if (dismissed.has(`${c.kind}:${first.meta.id}`)) continue;
+          kept.push({ id: first.meta.id, kind: c.kind, detail: c.why, ...(other ? { other } : {}) });
+          curated++;
+          continue;
+        }
+        const text = redact(c.text ?? "");
+        if (!text || group.some((n) => n.body.trim() === text)) continue;
+        const reason = `${c.kind === "merge" ? `One rule in place of ${group.map(short).join(", ")}` : `A shorter ${short(first)}`}: ${c.why}`;
+        const note = store.create({
+          body: text,
+          scope: first.meta.scope,
+          tags: [...new Set(group.flatMap((n) => n.meta.tags))].slice(0, 6),
+          confidence: Math.max(...group.map((n) => n.meta.confidence)),
+          status: "inbox",
+          supersedes: c.ids,
+          reason,
+          ...(first.meta.kind ? { kind: first.meta.kind } : {}),
+          source: { agent: "tidy", date: new Date(now).toISOString().slice(0, 10) },
+        });
+        // What brings the rules up stays: only the text the agent reads changes.
+        const all = (pick: (n: StoredNote) => string[] | undefined, cap: number) => [...new Set(group.flatMap((n) => pick(n) ?? []))].slice(0, cap);
+        const examples = all((n) => n.meta.examples, 6), triggers = all((n) => n.meta.triggers, 12), not = all((n) => n.meta.not, 6);
+        const when = group.length === 1 ? first.meta.when : undefined;
+        if (examples.length || triggers.length || not.length || when)
+          store.update(note.meta.id, (d) => {
+            if (examples.length) d.meta.examples = examples;
+            if (triggers.length) d.meta.triggers = triggers;
+            if (not.length) d.meta.not = not;
+            if (when) d.meta.when = when;
+          });
+        proposals.push({ id: note.meta.id, kind: c.kind, replaces: c.ids, reason, text });
+        curated++;
+      }
+      store.setState("curate-mark", { at: now });
+    } catch (e) {
+      store.log({ type: "tidy-error", error: `curate: ${(e as Error).message}` });
+    }
+  }
+
   if (!opts.dryRun) {
     store.setState(SUGGESTIONS_KEY, { at: now, items: kept });
     store.setState("tidy-mark", { at: now });
-    store.log({ type: "tidy", expired: expired.length, suggestions: kept.length, proposals: proposals.length });
+    store.log({ type: "tidy", expired: expired.length, suggestions: kept.length, proposals: proposals.length, ...(curated ? { curated } : {}) });
   }
   return { expired, suggestions: kept, proposals };
 }
