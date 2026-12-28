@@ -11,14 +11,14 @@
     },
     "packages/adapter-claude": {
       "name": "@zure-garuna/adapter-claude",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@zure-garuna/core": "workspace:*",
       },
     },
     "packages/adapter-opencode": {
       "name": "@zure-garuna/opencode",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@zure-garuna/core": "workspace:*",
       },
@@ -31,7 +31,7 @@
     },
     "packages/cli": {
       "name": "zure-garuna",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "bin": {
         "garuna": "src/index.ts",
       },
@@ -45,7 +45,7 @@
     },
     "packages/core": {
       "name": "@zure-garuna/core",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@anthropic-ai/sdk": "^1.23.0",
         "@huggingface/transformers": "^4.3.2",
@@ -59,14 +59,14 @@
     },
     "packages/tui": {
       "name": "@zure-garuna/tui",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@zure-garuna/core": "workspace:*",
       },
     },
     "packages/web": {
       "name": "@zure-garuna/web",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@zure-garuna/core": "workspace:*",
       },

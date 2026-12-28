@@ -30,8 +30,7 @@ PATH=$L/npm/bin:/usr/bin:/bin:<dir with node, claude, opencode> \
 ```
 
 Set a non-default `server.port` in that config before testing hooks, or they
-will talk to the real server. Check the name is free on npm before the first
-publish.
+will talk to the real server. The package is on npm as `zure-garuna` since 0.1.0.
 
 ## Dogfood locally (always before a release)
 
@@ -78,8 +77,10 @@ Smoke checklist:
 1. All of the following must pass: `bun run test`, `bun run typecheck`,
    `claude plugin validate`, the version-drift check, and the eval when the
    extractor or retrieval changed (`extraction-eval`).
-2. Bump the version in lockstep, and update `CHANGELOG.md` from Conventional
-   Commits.
+2. Bump the version in lockstep (every `packages/*/package.json`, the plugin's
+   `plugin.json` and the marketplace entry; the CLI reads its version from
+   core's `package.json`), and update `CHANGELOG.md` from Conventional
+   Commits, with an "Upgrading" section when users have something to do.
 3. Tag `vX.Y.Z`. Publish npm packages through CI with provenance, not from a
    laptop.
 4. **Ask the user before** publishing to npm, pushing tags, or creating a GitHub
@@ -97,7 +98,7 @@ bun scripts/build-npm.ts
 npm login                       # once; `npm whoami` to check
 (cd dist/npm && npm publish --access public)   # asks for the 2FA code
 npm view zure-garuna version
-git tag v0.1.0 && git push origin main --tags
+git tag vX.Y.Z && git push origin main --tags
 ```
 
 Then smoke-test from the registry: `npx zure-garuna@latest --version`.

@@ -7,7 +7,7 @@
       "name": "zure-garuna",
       "source": "./packages/adapter-claude",
       "description": "Injects relevant lessons per prompt and learns from your corrections. Requires the garuna command on PATH (npm install -g zure-garuna).",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "category": "productivity",
       "tags": ["memory", "learning", "hooks"]
     }
