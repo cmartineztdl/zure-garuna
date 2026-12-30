@@ -13,7 +13,9 @@
     "typecheck": "bun run --filter '*' typecheck",
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
-    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
+    "coverage": "bun scripts/check-coverage.ts",
+    "smoke": "bun scripts/build-npm.ts && bun scripts/smoke-npm.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

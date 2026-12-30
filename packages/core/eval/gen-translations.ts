@@ -24,7 +24,9 @@ const translations: Record<string, { text: string }> = {};
 for (const [i, k] of keys.entries()) if (bodies[i]) translations[k] = { text: bodies[i] };
 writeFileSync(join(dir, "retrieval-translations-es.json"), JSON.stringify(translations, null, 1) + "\n");
 
-const prompts = [...new Set([...CASES, ...EXTRA_CASES].flatMap((c) => [c.prompt, ...("prev" in c && c.prev ? [c.prev] : [])]))];
+const prompts = [
+  ...new Set([...CASES, ...EXTRA_CASES].flatMap((c: { prompt: string; prev?: string }) => [c.prompt, ...(c.prev ? [c.prev] : [])])),
+];
 const es = await toSpanish(prompts);
 writeFileSync(
   join(dir, "retrieval-prompts-es.json"),

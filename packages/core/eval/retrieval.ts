@@ -3,6 +3,7 @@
 // per-category results on the extended suite, and latency.
 //
 // Run: bun run eval:retrieval [--suite base|extended|both|actions|all] [--lex-short <words>] [--model <id>] [--record]
+//        [--check] (every suite at the default threshold only; fails when worse than fixtures/retrieval-baseline.json)
 //        [--scoring pool|calibrated] [--no-examples] [--no-followup] [--prompts es] [--translate]
 import { appendFileSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,7 +28,8 @@ import { BASE_OK, CLUSTER_NOTES, DISTRACTORS, EXTRA_CASES } from "./fixtures/ret
 const arg = (k: string) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : undefined);
 const flag = (k: string) => process.argv.includes(k);
 const model = arg("--model") ?? DEFAULT_EMBEDDING_MODEL;
-const suiteArg = arg("--suite") ?? "both";
+const check = flag("--check");
+const suiteArg = check ? "all" : (arg("--suite") ?? "both");
 const scoring = (arg("--scoring") ?? DEFAULT_RETRIEVAL.scoring) as RetrievalOptions["scoring"];
 const useExamples = !flag("--no-examples");
 const useFollowup = !flag("--no-followup");
@@ -79,6 +81,12 @@ const sweep =
   scoring === "calibrated" ? [2.0, 2.5, 3.0, 3.25, 3.5, 3.75, 4.0, 4.5, 5.0] : [1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5];
 const promptDef = DEFAULT_RETRIEVAL[thresholdKey];
 
+/** The least each suite may score at the default threshold. The margin covers differences between CPUs. */
+type Score = { precision: number; recall: number; noise: number };
+const baseline: Record<string, Score> = check ? fixture("retrieval-baseline.json") : {};
+const CHECK_MARGIN = 0.03;
+const worse: string[] = [];
+
 const lines: string[] = [];
 const log = (s = "") => {
   console.log(s);
@@ -106,7 +114,7 @@ for (const name of (suiteArg === "both"
   const forActions = name === "actions" && scoring === "calibrated";
   const def = forActions ? DEFAULT_ACTION_RETRIEVAL.calMin : promptDef;
   const suiteOpts = forActions ? { lexWeight: DEFAULT_ACTION_RETRIEVAL.lexWeight } : {};
-  const ths = forActions ? [4.0, 4.5, 5.0, 5.5, 6.0] : sweep;
+  const ths = check ? [def] : forActions ? [4.0, 4.5, 5.0, 5.5, 6.0] : sweep;
   const store = new Store(mkdtempSync(join(tmpdir(), "garuna-eval-")));
   const keyOf = new Map<string, string>();
   for (const [key, body] of Object.entries(notes)) {
@@ -249,5 +257,18 @@ for (const name of (suiteArg === "both"
   log("Noise at default:");
   for (const m of cur.extras) log(`- ${m}`);
   index.close();
+  if (check) {
+    const least = baseline[name];
+    if (!least) worse.push(`${name}: no baseline`);
+    else {
+      if (cur.p < least.precision - CHECK_MARGIN) worse.push(`${name}: precision ${cur.p.toFixed(2)}, was ${least.precision}`);
+      if (cur.r < least.recall - CHECK_MARGIN) worse.push(`${name}: recall ${cur.r.toFixed(2)}, was ${least.recall}`);
+      if (cur.noise > least.noise) worse.push(`${name}: ${cur.noise} unrelated prompts got a rule, was ${least.noise}`);
+    }
+  }
+}
+if (worse.length) {
+  console.error(`\nRetrieval got worse than the baseline:\n- ${worse.join("\n- ")}`);
+  process.exitCode = 1;
 }
 if (flag("--record")) appendFileSync(join(import.meta.dir, "RESULTS.md"), lines.join("\n") + "\n");
