@@ -244,8 +244,12 @@
   .add { display: none; margin-bottom: 16px; }
   .add.open { display: block; }
   .add .row { display: flex; gap: 8px; margin-top: 8px; }
-  .error { color: var(--danger); margin-bottom: 12px; }
-  @media (max-width: 700px) { header h1 { display: none; } .brain { grid-template-columns: 1fr; } .brain .map { position: relative; top: 0; height: 60vh; } .brain aside { position: static; max-height: none; } .memory { grid-template-columns: 1fr; } .rules { position: static; max-height: 40vh; } .event { grid-template-columns: 1fr; gap: 2px; } }
+  .error { color: var(--danger); background: var(--danger-soft); border-left: 3px solid var(--danger); border-radius: 4px; padding: 8px 12px; margin-bottom: 12px; }
+  .region { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .region:hover { background: var(--accent-soft); }
+  .region small { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  :is(.btn, .opt, .rule, .region, .linkbtn, summary, select, input, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  @media (max-width: 700px) { header h1 { display: none; } .brain { grid-template-columns: 1fr; } .brain .map { position: relative; top: 0; height: 60vh; } .brain aside { position: static; max-height: none; } .memory { grid-template-columns: 1fr; } .rules { position: static; max-height: 40vh; } .event { grid-template-columns: 1fr; gap: 2px; } main { padding: 14px 12px; } main table { display: block; overflow-x: auto; } .toolbar { flex-wrap: wrap; } .card .actions { margin-left: 0; width: 100%; } .reviewbar { flex-wrap: wrap; } header { padding: 8px 12px; } }
 </style>
 </head>
 <body>
@@ -838,7 +842,7 @@ function renderRetired(list) {
   section("Rejected", "not used, and not learned again", "rejected");
   section("Removed", "not used; can be learned again", "archived");
   section("Replaced", "the rule that replaced them is no longer in use", "superseded");
-  list.replaceChildren(...(kids.length ? kids.flat(Infinity) : [h("div", { class: "empty" }, mark(), "Nothing retired.")]));
+  list.replaceChildren(...(kids.length ? kids.flat(Infinity) : [h("div", { class: "empty" }, mark(), "Nothing retired. Rules you remove, reject or replace are kept here, and can be brought back.")]));
 }
 
 const scopeKind = (scope) => (["global", "project", "lang", "stack"].includes(scope.split(":")[0]) ? scope.split(":")[0] : "global");
@@ -923,7 +927,7 @@ function focusPane(sel, byId, links, go) {
 /** Memory as a readable list: every rule on the left, grouped by where it applies; the chosen rule on the right. */
 function renderMemory(list) {
   const notes = state.notes.filter((n) => n.meta.status === "active");
-  if (!notes.length) return list.replaceChildren(h("div", { class: "empty" }, mark(), "No rules in use yet."));
+  if (!notes.length) return list.replaceChildren(h("div", { class: "empty" }, mark(), "No rules in use yet. Correct your agent during a session and the lesson will show up in the inbox, or write one with Add rule."));
   const byId = Object.fromEntries(notes.map((n) => [n.meta.id, n]));
   const links = (id) => linksOf(id).filter((l) => byId[l.id]);
   const total = (n) => usageOf(n.meta.id)?.total ?? 0;
@@ -1015,7 +1019,7 @@ function lobePath(R) {
  */
 function renderNeurons(list, force) {
   const notes = state.notes.filter((n) => n.meta.status === "active");
-  if (!notes.length) return list.replaceChildren(h("div", { class: "empty" }, mark(), "No rules in use yet."));
+  if (!notes.length) return list.replaceChildren(h("div", { class: "empty" }, mark(), "No rules in use yet. Correct your agent during a session and the lesson will show up in the inbox, or write one with Add rule."));
   const byId = Object.fromEntries(notes.map((n) => [n.meta.id, n]));
   const links = (id) => linksOf(id).filter((l) => byId[l.id]);
   const sim = state.links.filter((l) => byId[l.a] && byId[l.b]);
@@ -1081,7 +1085,7 @@ function renderNeurons(list, force) {
   const top = notes.slice().sort((a, b) => links(b.meta.id).length - links(a.meta.id).length).slice(0, 5).filter((n) => links(n.meta.id).length);
   const sel = byId[state.sel];
   const aside = h("aside", {}, sel
-    ? [h("button", { class: "linkbtn", onclick: () => go(sel.meta.id) }, "← Whole memory"), focusPane(sel, byId, links, (id) => { state.sel = id; state.combine = null; render(); })]
+    ? [h("button", { class: "linkbtn", onclick: () => go(sel.meta.id) }, "Back to the whole memory"), focusPane(sel, byId, links, (id) => { state.sel = id; state.combine = null; render(); })]
     : [h("div", { class: "card" },
         h("div", { class: "body" }, `${notes.length} rules, ${sim.length} links between them.`),
         decisionsDue() ? h("a", { class: "due-note", href: "/inbox", onclick: (ev) => { ev.preventDefault(); goTab("inbox"); } }, `${decisionsDue()} decision${decisionsDue() === 1 ? "" : "s"} waiting in the inbox`) : null,
@@ -1090,8 +1094,8 @@ function renderNeurons(list, force) {
           h("span", {}, h("i", { class: "soma-s" }), h("i", { class: "soma-l" }), "bigger: given more often"),
           h("span", {}, h("i", { class: "glow" }), "glowing: given this week"),
           h("span", {}, h("i", { class: "line" }), "fibre: two rules about related things"))),
-      h("h2", {}, "Regions", h("small", {}, "where rules apply; click to go there")),
-      L.regions.map((R) => h("button", { class: "rule", onclick: () => fit(R) }, h("span", { class: "txt" }, h("i", { class: `dot k-${scopeKind(R.scope)}`, style: "display:inline-block;margin-right:8px" }), scopeLabel(R.scope)), h("span", { class: "meta" }, `${R.members.length} rule${R.members.length === 1 ? "" : "s"}`))),
+      h("h2", {}, "Where rules apply", h("small", {}, "click one to zoom there")),
+      L.regions.map((R) => h("button", { class: "region", title: `Zoom to ${scopeLabel(R.scope)}`, onclick: () => fit(R) }, h("i", { class: `dot k-${scopeKind(R.scope)}` }), scopeLabel(R.scope), h("small", {}, R.members.length))),
       top.length ? [h("h2", {}, "Most connected"), top.map((n) => h("button", { class: "rule", onclick: () => go(n.meta.id) }, h("span", { class: "txt" }, n.body), h("span", { class: "meta" }, `${links(n.meta.id).length} linked`)))] : null]);
   const controls = h("div", { class: "cam" },
     h("button", { class: "btn", "aria-label": "Zoom in", onclick: () => zoom(0.75) }, "+"), h("button", { class: "btn", "aria-label": "Zoom out", onclick: () => zoom(1.33) }, "−"), h("button", { class: "btn", onclick: () => fit() }, "Fit"));
@@ -1185,7 +1189,7 @@ function draw(force) {
   if (!state.hits && state.tab === "inbox") items.unshift(tidyBar());
   items = items.flat();
   const hasCards = items.some((x) => !x.classList.contains("tidy") && !x.classList.contains("reviewbar"));
-  const emptyText = state.hits ? "No matching memories." : "Nothing to review. New lessons you should check, and decisions about your rules, show up here.";
+  const emptyText = state.hits ? "No rule matches that search. Try other words: the search goes by meaning." : "Nothing to decide. New lessons and proposals about your rules show up here after your sessions.";
   list.replaceChildren(...items, ...(hasCards ? [] : [h("div", { class: "empty" }, mark(), emptyText)]));
 }
 
@@ -1227,9 +1231,9 @@ function reviewBar(total) {
   if (!total) return h("div", { class: "reviewbar" }, h("button", { class: "btn", onclick: mode(true) }, "Review one by one"));
   const go = (d) => () => { state.at = (state.at + d + total) % total; render(true); };
   return h("div", { class: "reviewbar" },
-    h("button", { class: "btn", onclick: go(-1), "aria-label": "Previous" }, "‹"),
+    h("button", { class: "btn", onclick: go(-1) }, "Back"),
     h("span", {}, h("b", {}, `${state.at + 1} of ${total}`), " to decide"),
-    h("button", { class: "btn", onclick: go(1), "aria-label": "Next" }, "Skip ›"),
+    h("button", { class: "btn", onclick: go(1) }, "Skip"),
     h("button", { class: "btn", onclick: mode(false) }, "Show all"),
     h("span", { class: "keys" }, "Keys:", h("kbd", {}, "A"), " approve", h("kbd", {}, "E"), " edit", h("kbd", {}, "R"), " reject", h("kbd", {}, "J"), h("kbd", {}, "K"), " next, previous"));
 }
