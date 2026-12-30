@@ -183,6 +183,9 @@
   .match textarea { min-height: 0; resize: vertical; }
   .topic { border-left: 2px solid var(--accent); padding-left: 12px; margin: 0 0 18px; }
   .topic > h3 { font: 600 13px system-ui, sans-serif; color: var(--accent); margin: 0 0 8px; }
+  .merge { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 13px; }
+  .merge .choose { flex-basis: 100%; }
+  .merge textarea { min-height: 110px; font: 16px/1.5 var(--serif); }
   .topic > h3 small { font-weight: 400; font-size: 12px; color: var(--muted); margin-left: 8px; }
   .facts { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
   .fact { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
@@ -1223,8 +1226,22 @@ function inboxTopics() {
   return inboxGroups().map((g) => {
     const cards = g.map((n) => noteCard(n, null, ctx[n.meta.id]));
     const rivals = g.length > 1 && g.every((a) => g.some((b) => a !== b && rival(a, b)));
+    const ids = g.map((n) => n.meta.id);
+    const merge = async (ev) => {
+      const btn = ev.currentTarget, box = btn.closest(".merge"); btn.disabled = true; btn.classList.add("loading"); state.busy = true;
+      const wait = h("span", { class: "spin", role: "status" }, `Writing one rule from these ${g.length}… this takes about 10 seconds.`);
+      box.append(wait);
+      try {
+        const ta = h("textarea", { "aria-label": "The one rule to keep" }, (await api("/api/combine/propose", { method: "POST", body: JSON.stringify({ ids }) })).text || g[0].body);
+        box.append(h("div", { class: "choose hold" }, h("div", { class: "muted" }, `Read it and change what you need. Saving puts this one rule in use and moves the ${g.length} lessons to Retired, where you can undo it.`), ta,
+          h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: runThen(() => api("/api/combine", { method: "POST", body: JSON.stringify({ ids, text: ta.value }) })) }, "Save as one rule"), h("button", { class: "btn", onclick: () => render(true) }, "Cancel"))));
+        ta.focus();
+      } catch (e) { showError(e); btn.disabled = false; } finally { state.busy = false; wait.remove(); btn.classList.remove("loading"); }
+    };
     return g.length > 1
-      ? h("div", { class: "unit topic" }, h("h3", {}, rivals ? [`${g.length} proposals for the same rule`, h("small", {}, "approving one puts the others away")] : `${g.length} lessons about the same thing`), cards)
+      ? h("div", { class: "unit topic" }, h("h3", {}, rivals ? [`${g.length} proposals for the same rule`, h("small", {}, "approving one puts the others away")] : `${g.length} lessons about the same thing`),
+          rivals ? null : h("div", { class: "merge" }, h("button", { class: "btn", onclick: merge }, `Write one rule from these ${g.length}`), h("span", { class: "muted" }, "For lessons that add to each other. Or decide on each one below.")),
+          cards)
       : h("div", { class: "unit single" }, cards[0]);
   });
 }
