@@ -26,6 +26,7 @@ export interface NewNote {
   kind?: Kind;
   expires?: string;
   reason?: string;
+  evidence?: NoteMeta["evidence"];
 }
 
 const safeKey = (k: string) => k.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 200);
@@ -106,6 +107,7 @@ export class Store {
       ...(input.kind && input.kind !== "rule" ? { kind: input.kind } : {}),
       ...(input.expires ? { expires: input.expires } : {}),
       ...(input.reason ? { reason: input.reason } : {}),
+      ...(input.evidence && (input.evidence.said || input.evidence.why) ? { evidence: input.evidence } : {}),
       source: input.source ?? { agent: "manual", date: now.slice(0, 10) },
       created: now,
       updated: now,

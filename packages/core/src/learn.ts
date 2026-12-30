@@ -42,6 +42,14 @@ export interface LearnResult {
   lessons: { lesson: Lesson; outcome: LessonOutcome }[];
 }
 
+const clip = (v: string | undefined, max: number) => redact((v ?? "").replace(/\s+/g, " ").trim()).slice(0, max);
+
+/** What the extractor said the lesson comes from, redacted and cut to size; undefined when it gave nothing. */
+export function evidenceOf(lesson: Pick<Lesson, "said" | "why">): { said?: string; why?: string } | undefined {
+  const said = clip(lesson.said, 300), why = clip(lesson.why, 300);
+  return said || why ? { ...(said ? { said } : {}), ...(why ? { why } : {}) } : undefined;
+}
+
 /** Maps the extractor's scope to a stored scope, never trusting free-form values. */
 export function resolveScope(raw: string, ctx: ProjectContext): string {
   const s = raw.trim().toLowerCase();
@@ -114,6 +122,7 @@ export async function learn(
     const supersedes = close.filter((n, i) => relations[i] === "contradicts" && n.note.status === "active" && n.note.scope === scope).map((n) => n.note.id);
     const conflicts = close.filter((n, i) => relations[i] === "contradicts" && n.note.status === "active" && n.note.scope !== scope).map((n) => n.note.id);
     const source = { agent: input.agent, session: input.session, project: ctx.project, date: new Date().toISOString().slice(0, 10), prompt: EXTRACT_PROMPT_VERSION };
+    const evidence = evidenceOf(lesson);
     const expires = lesson.expires_in_days ? { expires: new Date(Date.now() + lesson.expires_in_days * 86_400_000).toISOString().slice(0, 10) } : {};
 
     // A lesson that adds to a rule already there (a detail, an exception) belongs in that rule:
@@ -134,6 +143,8 @@ export async function learn(
           d.body = text;
           d.meta.tags = [...new Set([...d.meta.tags, ...lesson.tags])].slice(0, 6);
           d.meta.confidence = Math.max(d.meta.confidence, lesson.confidence);
+          // The newest session is the one the wording now reflects.
+          if (evidence) d.meta.evidence = evidence;
         });
         deps.store.log({ type: "amended", id: old.meta.id, agent: input.agent, session: input.session });
         recordEvidence(deps.store, old.meta.id, input, cfg);
@@ -151,6 +162,7 @@ export async function learn(
           reason: `Adds to ${short(old.meta.id)} what a later session taught: "${redact(lesson.text).replace(/\s+/g, " ").slice(0, 300)}"`,
           ...(old.meta.kind ? { kind: old.meta.kind } : {}),
           ...expires,
+          evidence,
           source,
         });
         // The situations stay the same: what the rule is matched with carries over.
@@ -179,6 +191,7 @@ export async function learn(
       ...(twin ? { reason: `The same rule is in use in ${twin.scope.slice(8)} (${short(twin.id)}) and came up again in ${ctx.project}. One rule for every project would replace it.` } : {}),
       ...(discovery ? { kind: "discovery" as const } : {}),
       ...expires,
+      evidence,
       source,
     });
     if (conflicts.length) deps.store.log({ type: "conflict", id: note.meta.id, with: conflicts });
@@ -212,6 +225,11 @@ export function activate(store: Store, id: string, reason?: string): void {
   store.setStatus(id, "active", reason ? { reason } : {});
   const targets = note.meta.supersedes.filter((t) => store.get(t)?.meta.status === "active");
   if (targets.length) store.supersede(id, targets);
+  // Another proposal that would replace one of the same rules was written against wording that
+  // is gone now: approved later, it would sit next to this rule instead of replacing anything.
+  for (const other of store.list().notes)
+    if (other.meta.status === "inbox" && other.meta.id !== id && other.meta.supersedes.some((t) => targets.includes(t)))
+      store.setStatus(other.meta.id, "archived", { reason: "outdated", by: id });
 }
 
 /**

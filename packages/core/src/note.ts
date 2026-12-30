@@ -60,6 +60,11 @@ export const NoteMetaSchema = z
     not: z.array(z.string()).optional(),
     /** Words or phrases (`*` is a wildcard) that bring the rule up whenever a prompt or an action contains one, whatever the score. */
     triggers: z.array(z.string()).optional(),
+    /**
+     * Where a learned lesson comes from: the user's words in the session (`said`) and what
+     * happened (`why`). Read when reviewing the lesson; never injected and never matched.
+     */
+    evidence: z.object({ said: z.string().optional(), why: z.string().optional() }).optional(),
     /** Why the user turned the lesson down (see REJECT_REASONS); the extractor is shown these. */
     rejected_reason: z.string().optional(),
     source: z

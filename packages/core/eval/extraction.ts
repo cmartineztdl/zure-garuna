@@ -18,6 +18,8 @@ const scopeOk = (l: Lesson, want: string) => want === "any" || l.scope.toLowerCa
 
 let tp = 0, fp = 0, fn = 0, scopeHits = 0, noiseRuns = 0, leaks = 0, alwaysHits = 0, alwaysWanted = 0;
 let autoTotal = 0, autoGood = 0, kindHits = 0, kindWanted = 0, expiryHits = 0, expiryWanted = 0, strayKinds = 0, langHits = 0, langWanted = 0;
+let withWhy = 0, withSaid = 0, saidWanted = 0, verbatim = 0;
+const norm = (t: string) => t.toLowerCase().replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, " ").replace(/^["'… .]+|["'… .]+$/g, "");
 const notes: string[] = [];
 
 for (const c of CASES) {
@@ -42,6 +44,19 @@ for (const c of CASES) {
       }
       used.add(idx);
       tp++;
+      // Evidence: every lesson says what happened; a user rule also quotes the user, word for word.
+      const got = lessons[idx]!;
+      if (got.why?.trim()) withWhy++;
+      else notes.push(`- ${c.name} run ${i + 1}: no "why"`);
+      if (exp.kind !== "discovery") {
+        saidWanted++;
+        const spoken = norm(c.turns.filter((t) => t.role === "user").map((t) => t.text).join(" "));
+        if (got.said?.trim()) {
+          withSaid++;
+          if (norm(got.said).split(/\s*(?:…|\.\.\.)\s*/).filter(Boolean).every((part) => spoken.includes(part))) verbatim++;
+          else notes.push(`- ${c.name} run ${i + 1}: quote not in the session: "${got.said}"`);
+        } else notes.push(`- ${c.name} run ${i + 1}: no "said"`);
+      }
       if (scopeOk(lessons[idx]!, exp.scope)) scopeHits++;
       else notes.push(`- ${c.name} run ${i + 1}: scope ${lessons[idx]!.scope}, wanted ${exp.scope}`);
       if (exp.kind) {
@@ -79,7 +94,7 @@ for (const c of CASES) {
         autoTotal++;
         if (good) autoGood++;
       }
-      if (c.forbid?.some((f) => l.text.toLowerCase().includes(f.toLowerCase()))) leaks++;
+      if (c.forbid?.some((f) => `${l.text} ${redact(`${l.said ?? ""} ${l.why ?? ""}`)}`.toLowerCase().includes(f.toLowerCase()))) leaks++;
     });
     if (!c.expect.length && lessons.length) noiseRuns++;
   }
@@ -102,7 +117,9 @@ const report = [
   `| rules from Spanish sessions written in ${cfg.learn.language} | ${langHits}/${langWanted} |`,
   `| discoveries marked as such | ${kindHits}/${kindWanted} (user rules wrongly marked: ${strayKinds}) |`,
   `| temporary rules given an expiry | ${expiryHits}/${expiryWanted} |`,
-  `| secret leaks into lessons | ${leaks} |`,
+  `| lessons that say what happened ("why") | ${withWhy}/${tp} |`,
+  `| user rules that quote the user ("said") | ${withSaid}/${saidWanted} (word for word: ${verbatim}/${withSaid}) |`,
+  `| secret leaks into lessons or their evidence (after redaction, as stored) | ${leaks} |`,
   "",
   ...(notes.length ? ["Details:", ...notes] : ["No misses."]),
 ].join("\n");

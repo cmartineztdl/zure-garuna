@@ -313,6 +313,7 @@ async function main(argv: string[]): Promise<void> {
       const res = await g.tidy({ dryRun: o["dry-run"], curate: !o["dry-run"] });
       const body = (id: string) => g.store.get(id)?.body.replace(/\s+/g, " ").slice(0, 90) ?? id;
       if (res.expired.length) out(`Archived ${res.expired.length} expired:\n${res.expired.map((id) => `  ${id.slice(-6)}  ${body(id)}`).join("\n")}`);
+      if (res.lapsed.length) out(`Archived ${res.lapsed.length} lesson${res.lapsed.length === 1 ? "" : "s"} nobody reviewed in ${g.config.tidy.inboxDays} days (they can be learned again):\n${res.lapsed.map((id) => `  ${id.slice(-6)}  ${body(id)}`).join("\n")}`);
       if (res.suggestions.length) {
         out("Suggestions (nothing was changed):");
         for (const s of res.suggestions) out(`  ${s.kind.padEnd(8)} ${s.id.slice(-6)}  ${body(s.id)}\n           ${s.detail}`);
@@ -321,7 +322,7 @@ async function main(argv: string[]): Promise<void> {
         out(o["dry-run"] || !res.proposals[0]!.id ? "Would propose:" : "Proposed (waiting in the inbox):");
         for (const p of res.proposals) out(`  ${p.kind.padEnd(10)} ${p.reason}${p.text ? `\n             → ${p.text}` : ""}`);
       }
-      if (!res.expired.length && !res.suggestions.length && !res.proposals.length) out("Nothing to tidy.");
+      if (!res.expired.length && !res.lapsed.length && !res.suggestions.length && !res.proposals.length) out("Nothing to tidy.");
       g.close();
       return;
     }

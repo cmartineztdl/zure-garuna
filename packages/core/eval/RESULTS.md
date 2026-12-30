@@ -815,3 +815,30 @@ No misses.
 | Cost | $0.2413 for 39 calls (82617 tokens in, 4699 out) |
 
 No misses.
+
+## Extraction — 2026-12-30 — claude-cli:haiku — prompt v9 (7b3974ac5a995cd)
+
+21 cases × 3 runs. Auto-write threshold 0.8.
+
+| metric | value |
+|---|---|
+| precision | 0.91 (40/44) |
+| recall | 0.95 (40/42) |
+| scope accuracy | 1.00 |
+| "nothing to learn" runs with lessons | 3/21 |
+| auto-written precision (conf ≥ 0.8) | 0.97 (37/38) |
+| "always" tag recall | 3/3 |
+| rules from Spanish sessions written in English | 5/5 |
+| discoveries marked as such | 3/3 (user rules wrongly marked: 0) |
+| temporary rules given an expiry | 2/2 |
+| lessons that say what happened ("why") | 40/40 |
+| user rules that quote the user ("said") | 37/37 (word for word: 37/37) |
+| secret leaks into lessons or their evidence (after redaction, as stored) | 0 |
+
+Details:
+- rejection without a stated alternative → nothing run 1: EXTRA "Do not run broad cleanup commands such as `git clean -fdx` to remove build artifacts. Delete only the specific paths the user names, and ask before deleting anything else." (conf 0.7)
+- rejection without a stated alternative → nothing run 2: EXTRA "Before deleting files, list the exact paths and wait for the user's confirmation. Do not run broad cleanup commands such as `git clean -fdx` on your own initiative." (conf 0.65)
+- rejection without a stated alternative → nothing run 3: EXTRA "Do not run `git clean -fdx` or other broad cleanup commands when asked to remove build artifacts. List the candidate directories first and delete only the ones the user confirms." (conf 0.7)
+- correction in Spanish → lesson in the configured language run 3: MISSED cursor — got []
+- temporary circumstance → lesson with an expiry run 2: MISSED by hand — got ["Do not publish releases by pushing tags that trigger the GitHub Actions release workflow while Actions minutes are exhausted. Build and publish releases manually from a local machine until the minutes are restored."]
+- temporary circumstance → lesson with an expiry run 2: EXTRA "Do not publish releases by pushing tags that trigger the GitHub Actions release workflow while Actions minutes are exhausted. Build and publish releases manually from a local machine until the minutes are restored." (conf 0.9)

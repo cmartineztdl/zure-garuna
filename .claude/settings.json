@@ -1,5 +1,13 @@
 {
   "permissions": {
-    "allow": ["Bash(bun test:*)", "Bash(bun run typecheck)", "Bash(bun run lint)", "Bash(bun install)"]
+    "allow": [
+      "Bash(bun test:*)",
+      "Bash(bun run typecheck)",
+      "Bash(bun run lint)",
+      "Bash(bun install)"
+    ]
+  },
+  "enabledPlugins": {
+    "frontend-design@claude-plugins-official": true
   }
 }

@@ -38,6 +38,8 @@ export interface Proposal {
 
 export interface TidyResult {
   expired: string[];
+  /** Lessons that waited too long without a second sighting; archived. */
+  lapsed: string[];
   suggestions: Suggestion[];
   proposals: Proposal[];
 }
@@ -80,16 +82,40 @@ async function rewrite(llm: LLM, task: Proposal["kind"] | "reconcile", rules: st
 }
 
 const short = (n: StoredNote) => n.meta.id.slice(-6);
+const size = (text: string) => text.replace(/\s+/g, " ").trim().length;
+const sentences = (text: string) => text.split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ¿¡"`])/).filter((x) => x.trim()).length;
+
+/**
+ * Whether a rule written in place of others is worth a review. A merge that is as long as what
+ * it replaces saves nothing; a rule for every project that is longer than any of the project
+ * rules is their union, not what they share; and more than three sentences is several rules.
+ */
+export function worthProposing(kind: Proposal["kind"], text: string, originals: string[]): boolean {
+  if (sentences(text) > 3) return false;
+  if (kind === "merge") return size(text) < originals.reduce((a, o) => a + size(o), 0);
+  if (kind === "generalise") return size(text) <= Math.max(...originals.map(size)) * 1.2;
+  return true;
+}
 
 export async function tidy(
   deps: { store: Store; index: NoteIndex; embedder: Embedder; llm: LLM | null },
-  config: Pick<Config, "tidy"> & { learn?: { language?: string } },
+  config: Pick<Config, "tidy"> & { learn?: { language?: string; autoWriteThreshold?: number } },
   opts: { dryRun?: boolean; now?: number; curate?: boolean } = {},
 ): Promise<TidyResult> {
   const cfg = config.tidy;
   const now = opts.now ?? Date.now();
   const { store } = deps;
   const expired = opts.dryRun ? [] : store.archiveExpired(new Date(now));
+  // A weak lesson that was never seen again is noise in the inbox: the longer the queue, the
+  // less it gets read. Proposals from upkeep stay: nothing else would bring them back.
+  const lapsed: string[] = [];
+  if (cfg.inboxDays > 0 && !opts.dryRun)
+    for (const n of store.list().notes) {
+      if (n.meta.status !== "inbox" || n.meta.source.agent === "tidy" || n.meta.supersedes.length) continue;
+      if (now - Date.parse(n.meta.created) < cfg.inboxDays * DAY || (n.meta.seen ?? 1) > 1 || n.meta.confidence >= (config.learn?.autoWriteThreshold ?? 0.8)) continue;
+      store.setStatus(n.meta.id, "archived", { reason: "not reviewed" });
+      lapsed.push(n.meta.id);
+    }
 
   const notes = store.list().notes;
   const active = notes.filter((n) => n.meta.status === "active");
@@ -186,6 +212,10 @@ export async function tidy(
       }
       const text = redact(raw);
       if (!text || c.notes.some((n) => n.body.trim() === text)) continue;
+      if (!worthProposing(c.kind, text, c.notes.map((n) => n.body))) {
+        store.log({ type: "tidy-dropped", kind: c.kind, ids: replaces });
+        continue;
+      }
       const first = c.notes[0]!;
       const note = store.create({
         body: text,
@@ -274,9 +304,9 @@ export async function tidy(
   if (!opts.dryRun) {
     store.setState(SUGGESTIONS_KEY, { at: now, items: kept });
     store.setState("tidy-mark", { at: now });
-    store.log({ type: "tidy", expired: expired.length, suggestions: kept.length, proposals: proposals.length, ...(curated ? { curated } : {}) });
+    store.log({ type: "tidy", expired: expired.length, ...(lapsed.length ? { lapsed: lapsed.length } : {}), suggestions: kept.length, proposals: proposals.length, ...(curated ? { curated } : {}) });
   }
-  return { expired, suggestions: kept, proposals };
+  return { expired, lapsed, suggestions: kept, proposals };
 }
 
 /** Whether the daily automatic run is due. */

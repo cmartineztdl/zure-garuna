@@ -131,6 +131,13 @@ agent found out the hard way in the session, such as a command that failed
 and what worked instead. Those discoveries always wait in the inbox, because
 they are the agent's conclusion and not your word.
 
+Every lesson keeps where it came from: your own words in the session and one
+line on what happened. The inbox shows them next to the rule, together with
+what approving would change (reworded text is marked in place) and the kind
+of request it would come up for, so a proposal can be judged weeks later. You
+review them one at a time, with keys. A weak lesson nobody looked at in two
+weeks, and that never came up again, is put away on its own.
+
 Rules grow instead of multiplying. A lesson that adds to a rule you already
 have is proposed as that rule with the addition, and the same rule learned in
 a second project is proposed once as a global one. When you reject a lesson

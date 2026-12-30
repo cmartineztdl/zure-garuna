@@ -136,6 +136,12 @@ export const ConfigSchema = z.object({
       mergeThreshold: z.number().default(0.9),
       /** A rule seen in this many projects is proposed as a broader one. */
       generaliseProjects: z.number().int().min(2).default(3),
+      /**
+       * A learned lesson nobody reviewed in this many days, that was not sure enough to be written
+       * on its own and did not come up again in another session, is archived (it can be learned
+       * again). 0 keeps every lesson waiting.
+       */
+      inboxDays: z.number().int().min(0).default(14),
       /** Model-written proposals per run. */
       maxProposals: z.number().int().min(0).default(5),
       /**

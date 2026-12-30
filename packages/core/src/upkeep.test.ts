@@ -399,3 +399,57 @@ describe("the curator", () => {
     expect([modelFor(dflt, "extract"), modelFor(dflt, "curate")]).toEqual(["haiku", "sonnet"]);
   });
 });
+
+describe("deciding on a proposed lesson", () => {
+  test("a lesson keeps what the user said and what happened, redacted, and never injects it", async () => {
+    const root = repo();
+    const lesson = { text: "Run unit tests with bun test, never with jest.", scope: "global", confidence: 0.9, said: "no, we use bun test here, token ghp_abcdefghijklmnopqrstuvwxyz0123456789", why: "The agent ran jest; the user said this repo only uses bun test." };
+    const g = open(new Scripted([lesson]));
+    const out = (await g.learn({ turns, cwd: root, agent: "a", session: "s1" })).lessons[0]!.outcome as { id: string };
+    const ev = g.store.get(out.id)!.meta.evidence!;
+    expect(ev.why).toBe(lesson.why);
+    expect(ev.said).toContain("we use bun test here");
+    expect(ev.said).not.toContain("ghp_abcdefghijklmnopqrstuvwxyz0123456789");
+    const given = await g.inject({ prompt: "run the unit tests with jest", cwd: root, agent: "t" });
+    expect(given).toContain("bun test");
+    expect(given).not.toContain("The agent ran jest");
+  });
+
+  test("approving one of two proposals for the same rule puts the other away", async () => {
+    const g = open(null);
+    const old = g.store.create({ body: "Restart the server after a change.", scope: "global" });
+    const a = g.store.create({ body: "Restart the server after a change and check it answers.", scope: "global", status: "inbox", supersedes: [old.meta.id] });
+    const b = g.store.create({ body: "Restart the server after a change; the page needs no restart.", scope: "global", status: "inbox", supersedes: [old.meta.id] });
+    const plain = g.store.create({ body: "Write commit messages in English.", scope: "global", status: "inbox" });
+    await g.approve(a.meta.id);
+    expect(g.store.get(old.meta.id)!.meta.status).toBe("superseded");
+    expect(g.store.get(b.meta.id)!.meta.status).toBe("archived");
+    expect(g.store.get(plain.meta.id)!.meta.status).toBe("inbox");
+  });
+
+  test("a weak lesson nobody reviewed is archived; a sure one, a repeated one and a proposal stay", async () => {
+    const g = open(null);
+    const rule = g.store.create({ body: "Use tabs in Makefiles.", scope: "global" });
+    const weak = g.store.create({ body: "Explain each change by its ticket.", scope: "global", status: "inbox", confidence: 0.5 });
+    const sure = g.store.create({ body: "Never touch Jira labels unasked.", scope: "global", status: "inbox", confidence: 0.9 });
+    const again = g.store.create({ body: "Draft Slack messages, never send them.", scope: "global", status: "inbox", confidence: 0.5 });
+    g.store.update(again.meta.id, (d) => void (d.meta.seen = 2));
+    const proposal = g.store.create({ body: "Use tabs in every Makefile.", scope: "global", status: "inbox", confidence: 0.5, supersedes: [rule.meta.id] });
+    const { tidy } = await import("./tidy");
+    const deps = { store: g.store, index: g.index, embedder: g.embedder, llm: null };
+    expect((await tidy(deps, g.config, { now: Date.now() + 13 * 86_400_000 })).lapsed).toEqual([]);
+    expect((await tidy(deps, g.config, { now: Date.now() + 15 * 86_400_000 })).lapsed).toEqual([weak.meta.id]);
+    expect(g.store.get(weak.meta.id)!.meta.status).toBe("archived");
+    for (const n of [sure, again, proposal]) expect(g.store.get(n.meta.id)!.meta.status).toBe("inbox");
+  });
+
+  test("a rule written in place of others must be shorter than them and at most three sentences", async () => {
+    const { worthProposing } = await import("./tidy");
+    const a = "Never force-push to main.", b = "Never rewrite history on main.";
+    expect(worthProposing("merge", "Never force-push or rewrite history on main.", [a, b])).toBe(true);
+    expect(worthProposing("merge", "Never force-push to main. Also never rewrite the history on main at all.", [a, b])).toBe(false);
+    expect(worthProposing("merge", "One. Two. Three. Four.", ["A long rule that says one and two things.", "A long rule that says three and four things."])).toBe(false);
+    expect(worthProposing("generalise", "Never force-push to main or to any shared branch, and commit only through the commit skill with the co-author line.", [a, a, a])).toBe(false);
+    expect(worthProposing("generalise", "Never force-push to main.", [a, a, a])).toBe(true);
+  });
+});

@@ -2,7 +2,7 @@ import { tmpdir } from "node:os";
 import { z } from "zod";
 import type { ProviderConfig } from "./config";
 
-export const EXTRACT_PROMPT_VERSION = "8";
+export const EXTRACT_PROMPT_VERSION = "9";
 
 export const EXTRACT_SYSTEM = `You maintain a long-term memory of a software developer's preferences and corrections, learned from their sessions with AI coding agents.
 
@@ -28,12 +28,14 @@ Each lesson:
 - "scope": "global" if it is a personal preference that applies everywhere; "lang:<language>" or "stack:<framework>" if it is about a language/framework in general; "project" if it only applies to this repository.
 - "tags": 1-4 short lowercase topic tags. If the lesson is a topic-free behaviour preference that applies to EVERY request regardless of the task — reply language, tone, answer length/verbosity, preamble, how to report progress — you MUST include the tag "always" (e.g. "Answer in two sentences without preamble." → tags ["communication","always"]). Never use "always" for coding rules.
 - "confidence": 0-1, how sure you are this is a durable rule the user wants remembered (explicit corrections ≥ 0.85; inferred preferences ≤ 0.7).
+- "said": the user's own words this lesson comes from, copied exactly from the transcript (the one or two sentences that matter, at most 200 characters, in the language they were written in). "" for a discovery.
+- "why": one sentence saying what happened in the session that makes this a lesson: what the agent did, and what the user wanted instead ("The agent ran jest; the user said this repo only uses bun test."). The developer reads it weeks later to decide whether to keep the rule, so name the concrete thing. {WHY_LANGUAGE}
 - "expires_in_days": only when the user described a temporary circumstance that will stop being true ("CI is out of minutes this month", "the staging server is down until Friday"): the number of days it will probably hold (1-90). Omit it for everything else.
 {DISCOVERIES}
 
 Most sessions contain NO lessons. Returning {"lessons": []} is the correct, common answer.
 
-Respond with JSON only, no prose: {"lessons":[{"text":"…","scope":"…","tags":["…"],"confidence":0.0}]} ("kind" and "expires_in_days" only when they apply).`;
+Respond with JSON only, no prose: {"lessons":[{"text":"…","scope":"…","tags":["…"],"confidence":0.0,"said":"…","why":"…"}]} ("kind" and "expires_in_days" only when they apply).`;
 
 const DISCOVERIES_ON = `
 DISCOVERIES are a second, rarer kind of lesson: something the AGENT found out the hard way in this session that the next session would otherwise have to find out again. All of these must hold:
@@ -52,7 +54,9 @@ const languageLine = (language?: string) => {
 };
 
 export const extractSystem = (opts: { discoveries?: boolean; language?: string } = {}) =>
-  EXTRACT_SYSTEM.replace("{DISCOVERIES}", opts.discoveries === false ? DISCOVERIES_OFF : DISCOVERIES_ON).replace("{LANGUAGE}", languageLine(opts.language));
+  EXTRACT_SYSTEM.replace("{DISCOVERIES}", opts.discoveries === false ? DISCOVERIES_OFF : DISCOVERIES_ON)
+    .replace("{LANGUAGE}", languageLine(opts.language))
+    .replace("{WHY_LANGUAGE}", fixedLanguage(opts.language) ? `Write it in ${fixedLanguage(opts.language)}.` : "Write it in the language the user used.");
 
 export const TRANSLATE_SYSTEM = `You maintain a developer's long-term memory of rules for AI coding agents. Every rule must be written in {LANGUAGE}.
 
@@ -116,6 +120,9 @@ export const LessonSchema = z.object({
   confidence: z.number().min(0).max(1),
   kind: z.enum(["rule", "discovery"]).optional().catch(undefined),
   expires_in_days: z.number().int().min(1).max(90).optional().catch(undefined),
+  /** Where the lesson comes from: the user's words, and what happened. Shown at review, never injected. */
+  said: z.string().optional().catch(undefined),
+  why: z.string().optional().catch(undefined),
 });
 export type Lesson = z.infer<typeof LessonSchema>;
 

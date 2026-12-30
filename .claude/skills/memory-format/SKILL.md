@@ -35,6 +35,9 @@ status: active          # active | inbox | superseded | rejected | archived
 kind: discovery         # optional; absent means rule. discovery: found out by the agent, always reviewed first
 expires: 2027-01-15     # optional: last day it applies; archived after it
 reason: …               # optional: why it waits in the inbox (tidy proposals)
+evidence:               # optional, learned lessons: shown at review, never injected or matched
+  said: "…"             #   the user's words in the session, redacted
+  why: …                #   what happened: what the agent did, what the user wanted
 supersedes: []          # ids this note replaces
 superseded_by: null     # set on the old note
 source:
@@ -93,6 +96,11 @@ active ──newer conflicting note──▶ superseded (kept, never injected)
 - `garuna tidy` never edits an active note. It writes suggestions to
   `state/suggestions.json` and proposals as inbox notes with `source.agent:
   tidy`, a `reason` and `supersedes`; approval applies the supersede.
+- Approving a proposal archives other inbox notes that supersede one of the
+  same rules (status event with `reason: outdated`).
+- `learn` stores the extractor's `said` and `why` as `evidence` (redacted).
+  It is for the review UI only: keep it out of injection, embedding and
+  matching.
 - Every transition appends to `events.jsonl`. `injected` events carry `via`
   (absent for a prompt, `action`, `session`), the tool for actions, and the
   project; per-note usage is computed from them (`stats.ts`).
@@ -173,6 +181,8 @@ in `config.ts`) and were tuned by `extraction-eval`:
 - `extractor.models.<purpose>`: another model of the same provider for one
   kind of call (`extract`, `judge`, `examples`, `amend`, `translate`,
   `curate`, `tidy`)
+- `tidy.inboxDays` (14): a weak learned lesson (below `learn.autoWriteThreshold`,
+  seen once, not a replacement) is archived after waiting this long; 0 keeps all
 - `tidy.curate.{enabled, everyDays, max, maxRules}`: the curator pass
   (`packages/core/src/curate.ts`); changes to its prompt need
   `bun run eval:curate` numbers

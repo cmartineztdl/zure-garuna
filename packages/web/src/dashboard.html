@@ -175,6 +175,20 @@
   .match textarea { min-height: 0; resize: vertical; }
   .topic { border-left: 2px solid var(--accent); padding-left: 12px; margin: 0 0 18px; }
   .topic > h3 { font: 600 12px system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); margin: 0 0 8px; }
+  .facts { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
+  .fact { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
+  .fact .k { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+  .fact blockquote { margin: 0 0 4px; padding-left: 10px; border-left: 2px solid var(--accent); font-family: var(--serif); font-size: 14px; }
+  .fact ul { margin: 4px 0 0; padding-left: 18px; } .fact li { margin-bottom: 4px; }
+  .fact .ex { display: block; }
+  .body ins, .fact ins { text-decoration: none; background: var(--moss-soft); color: var(--moss); border-radius: 2px; padding: 0 1px; }
+  .body del, .fact del { color: var(--danger); background: var(--danger-soft); border-radius: 2px; padding: 0 1px; }
+  .reviewbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+  .reviewbar b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .reviewbar .keys { margin-left: auto; font-size: 12px; }
+  kbd { font: 11px var(--mono); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; margin-left: 6px; color: var(--muted); background: var(--bg); }
+  body:not(.onebyone) .unit kbd, .unit:not(.single) kbd { display: none; }
+  @media (max-width: 700px) { .fact { grid-template-columns: 1fr; gap: 2px; } .reviewbar .keys { display: none; } }
   .near { margin-top: 8px; padding: 6px 10px; border-left: 2px solid var(--stone); background: var(--bg); font-size: 13px; }
   .near .actions { margin: 6px 0 0; justify-content: flex-start; }
   .near .btn { padding: 3px 10px; font-size: 12px; }
@@ -305,7 +319,7 @@ const TOKEN = "__GARUNA_TOKEN__";
 // "Retired" is everything that is no longer used, whatever the reason (replaced, rejected, put away).
 const TABS = [["active", "Memory"], ["inbox", "Inbox"], ["usage", "Usage"], ["retired", "Retired"], ["activity", "Activity"]];
 const RETIRED = ["superseded", "rejected", "archived"];
-let state = { tab: "active", notes: [], stats: null, hits: null, days: 30, sort: "new", open: {}, links: [], linksFor: "", sel: null, combine: null, view: "neurons", nl: null, vb: null, firing: {}, pulseAt: 0, inbox: { context: {}, reasons: {} } };
+let state = { tab: "active", notes: [], stats: null, hits: null, days: 30, sort: "new", open: {}, links: [], linksFor: "", sel: null, combine: null, view: "neurons", nl: null, vb: null, firing: {}, pulseAt: 0, inbox: { context: {}, reasons: {} }, one: localStorage.getItem("garuna.inbox") !== "all", at: 0 };
 
 const usageOf = (id) => state.stats?.usage.perNote[id];
 function ago(ts) {
@@ -381,11 +395,42 @@ function renderNav() {
         : id === "retired" ? h("span", { class: "count" }, RETIRED.reduce((t, k) => t + (state.stats?.byStatus[k] ?? 0), 0)) : null)));
 }
 
+/**
+ * The new wording with what changed from the old one: added words marked, removed words struck
+ * through, word by word and with neighbouring changes read as one. null when most of the text
+ * changed: then the two wordings are easier to read one after the other.
+ */
+function diffNodes(from, to) {
+  const a = from.trim().split(/\s+/), b = to.trim().split(/\s+/);
+  const L = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  if (L[0][0] < Math.max(a.length, b.length) * 0.6) return null;
+  // Runs of [kept words] and [removed, added] pairs, so a reworded phrase is one change, not a word-by-word zip.
+  const runs = [];
+  let i = 0, j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) { const last = runs[runs.length - 1]; if (last?.same) last.same.push(a[i]); else runs.push({ same: [a[i]] }); i++; j++; continue; }
+    let last = runs[runs.length - 1];
+    if (!last || last.same) runs.push((last = { del: [], ins: [] }));
+    if (j < b.length && (i === a.length || L[i][j + 1] >= L[i + 1][j])) last.ins.push(b[j++]); else last.del.push(a[i++]);
+  }
+  return runs.flatMap((r, k) => [k ? " " : "", ...(r.same ? [r.same.join(" ")] : [r.del.length ? h("del", {}, r.del.join(" ")) : "", r.del.length && r.ins.length ? " " : "", r.ins.length ? h("ins", {}, r.ins.join(" ")) : ""])]);
+}
+const tokensOf = (t) => Math.ceil(t.replace(/\s+/g, " ").trim().length / 4);
+
 function noteCard(n, score, ctx) {
-  const body = h("div", { class: "body" }, n.body);
+  const s = n.meta.status;
+  // A proposal that replaces rules in use: what it replaces is looked up once, for the whole card.
+  const replaced = s === "inbox" ? (n.meta.supersedes || []).map((id) => state.notes.find((x) => x.meta.id === id)).filter(Boolean) : [];
+  const r = s === "inbox" ? n.meta.reason || "" : "";
+  // One rule reworded: the change is read in place instead of comparing two paragraphs.
+  const marked = replaced.length === 1 ? diffNodes(replaced[0].body, n.body) : null;
+  const body = h("div", { class: "body" }, marked || n.body);
   const below = h("div", {});
   const actions = h("div", { class: "actions" });
-  const act = (label, fn, cls = "") => h("button", { class: "btn " + cls, onclick: (ev) => working(ev, fn) }, label);
+  // `key`: the letter that presses the button while lessons are reviewed one by one.
+  const keyed = (btn, key) => { if (key) { btn.dataset.key = key; btn.append(h("kbd", {}, key.toUpperCase())); } return btn; };
+  const act = (label, fn, cls = "", key) => keyed(h("button", { class: "btn " + cls, onclick: (ev) => working(ev, fn) }, label), key);
   const edit = () => {
     const ta = h("textarea", { "aria-label": "Rule" }, n.body);
     // Where it applies can change too: a project rule that holds everywhere is promoted here.
@@ -403,15 +448,14 @@ function noteCard(n, score, ctx) {
       act("Save", save, n.meta.status === "inbox" ? "" : "primary"),
       h("button", { class: "btn", onclick: () => render(true) }, "Cancel")].filter(Boolean));
   };
-  const s = n.meta.status;
   const rejectAs = (reason) => runThen(() => api(`/api/notes/${n.meta.id}/reject`, { method: "POST", body: JSON.stringify(reason ? { reason } : {}) }));
   // Why not: one click, kept with the note and shown to the model that proposes lessons.
   const askWhy = () => below.replaceChildren(h("div", { class: "choose hold" },
     h("div", { class: "muted" }, "Why not? The reason stays with the lesson and is shown to the model that proposes lessons, so this kind stops coming."),
-    Object.entries(state.inbox.reasons).map(([k, label]) => h("button", { class: "opt", onclick: rejectAs(k) }, h("b", {}, label[0].toUpperCase() + label.slice(1)))),
-    h("button", { class: "opt", onclick: rejectAs() }, h("b", {}, "No reason"), h("small", {}, "It is still never learned again.")),
+    Object.entries(state.inbox.reasons).map(([k, label], i) => h("button", { class: "opt", "data-key": String(i + 1), onclick: rejectAs(k) }, h("b", {}, label[0].toUpperCase() + label.slice(1), h("kbd", {}, String(i + 1))))),
+    h("button", { class: "opt", "data-key": "0", onclick: rejectAs() }, h("b", {}, "No reason", h("kbd", {}, "0")), h("small", {}, "It is still never learned again.")),
     h("button", { class: "opt", onclick: () => below.replaceChildren() }, h("b", {}, "Cancel"))));
-  if (s === "inbox") actions.append(act("Approve", () => api(`/api/notes/${n.meta.id}/approve`, { method: "POST" }), "primary"), h("button", { class: "btn", onclick: edit }, "Edit"), h("button", { class: "btn danger", onclick: askWhy }, "Reject"));
+  if (s === "inbox") actions.append(act("Approve", () => api(`/api/notes/${n.meta.id}/approve`, { method: "POST" }), "primary", "a"), keyed(h("button", { class: "btn", onclick: edit }, "Edit"), "e"), keyed(h("button", { class: "btn danger", onclick: askWhy }, "Reject"), "r"));
   if (s === "active") actions.append(h("button", { class: "btn", onclick: edit }, "Edit"), Object.assign(act("Remove", () => api(`/api/notes/${n.meta.id}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) }), "danger"), { title: "Stop using this rule. It moves to Retired and can be restored." }));
   // A replaced rule is only restored by undoing its replacement, or it would sit next to the rule that contains it.
   const replacement = s === "superseded" ? state.notes.find((x) => x.meta.id === n.meta.superseded_by && x.meta.status === "active") : null;
@@ -508,38 +552,62 @@ function noteCard(n, score, ctx) {
         Object.assign(h("button", { class: "btn", onclick: fold(o) }, "Write one rule from both…"), { title: "Drafts one rule that says what both say. Nothing changes until you save." })))),
     ctx.rejected && byId(ctx.rejected.id) ? h("div", { class: "near" }, h("b", {}, "Close to a lesson you turned down"),
       h("span", { class: "muted" }, ctx.rejected.reason ? ` · ${state.inbox.reasons[ctx.rejected.reason] || ctx.rejected.reason}` : ""), h("div", {}, byId(ctx.rejected.id).body)) : null];
-  // A tidy proposal is one new rule that would replace existing ones: say so before the rule,
-  // and list what it replaces one by one, so the card doesn't read as two unrelated things.
-  const replaced = s === "inbox" ? (n.meta.supersedes || []).map((id) => state.notes.find((x) => x.meta.id === id)).filter(Boolean) : [];
-  const r = s === "inbox" ? n.meta.reason || "" : "";
-  const what = !replaced.length ? null
+  const what = !replaced.length ? (s === "inbox" ? (n.meta.kind === "discovery" ? "New: something the agent found out" : "New lesson") : null)
     : r.startsWith("Merges") ? `Proposed: one rule in place of these ${replaced.length}`
     : r.startsWith("Clearer") ? "Proposed: a clearer wording of an existing rule"
     : r.startsWith("Adds to") ? "Proposed: an existing rule, with what a later session added"
     : r.startsWith("The same rule is in use") ? "Proposed: one rule for every project in place of a project rule"
     : r.startsWith("The same rule") ? `Proposed: one global rule in place of ${replaced.length} project rules`
     : "Proposed: a replacement for an existing rule";
+  // What a decision needs, in the order it is asked: what changes, why it is proposed, when it would come up.
+  const review = s === "inbox";
+  const fact = (label, ...kids) => h("div", { class: "fact" }, h("span", { class: "k" }, label), h("div", {}, kids));
+  const given = (x) => { const ux = usageOf(x.meta.id); return ux ? `given ${ux.total}× · last ${ago(ux.last)}` : "never given"; };
+  const before = replaced.reduce((sum, x) => sum + tokensOf(x.body), 0), after = tokensOf(n.body);
+  const wider = replaced.filter((x) => x.meta.scope !== n.meta.scope);
+  const changes = !review || !replaced.length ? null : fact("What changes",
+    replaced.length === 1
+      ? (marked ? h("div", {}, "Approve replaces the rule in use with the text above (", h("ins", {}, "added"), ", ", h("del", {}, "removed"), "); Reject keeps it as it is.")
+          : [h("div", {}, "Approve replaces the rule in use with the text above; Reject keeps it as it is. The rule in use says:"), h("blockquote", {}, replaced[0].body)])
+      : [h("div", {}, `Approve replaces these ${replaced.length} rules with the one above; Reject keeps them as they are:`),
+         h("ul", {}, replaced.map((x) => h("li", {}, h("span", { class: "score" }, `${x.meta.id.slice(-6)} · ${scopeLabel(x.meta.scope)} · ${given(x)}`), h("div", {}, x.body))))],
+    h("div", { class: "muted" }, `About ${before} → ${after} tokens each time it is given${after > before ? ` (${after - before} more)` : after < before ? ` (${before - after} fewer)` : ""}.`,
+      replaced.length === 1 ? ` The rule in use: ${given(replaced[0])}.` : "",
+      wider.length && n.meta.scope === "global" ? ` It would apply in every project, not only in ${[...new Set(wider.map((x) => scopeLabel(x.meta.scope)))].join(", ")}.` : ""),
+    r && !r.startsWith("Merges") ? h("div", {}, r) : null);
+  const ev = n.meta.evidence || {};
+  const seen = n.meta.seen || 1;
+  const strength = src.agent === "tidy" ? "Proposed by upkeep from rules already in use, not from a session."
+    : n.meta.kind === "discovery" ? "The agent found this out in a session; you did not say it."
+    : n.meta.confidence >= 0.85 ? "You said it explicitly." : "Inferred from the session; you did not state it as a rule.";
+  const why = !review ? null : fact("Why",
+    ev.said ? h("blockquote", {}, `“${ev.said}”`) : null,
+    ev.why ? h("div", {}, ev.why) : null,
+    h("div", { class: "muted" }, strength, seen > 1 && src.agent !== "tidy" ? ` It came up again: ${seen} sessions so far.` : "",
+      src.agent !== "tidy" ? ` ${[src.project, src.date].filter(Boolean).join(" · ")}.` : "",
+      !ev.said && !ev.why && src.agent !== "tidy" ? " Learned before lessons kept what was said in the session." : ""));
+  const exs = (n.meta.examples || []).slice(0, 2);
+  const comesUp = !review ? null : fact("Comes up",
+    always ? "At the start of every session, whatever the task."
+      : exs.length ? [h("div", { class: "muted" }, `${scopeLabel(n.meta.scope)}, for requests like:`), exs.map((x) => h("span", { class: "ex" }, `“${x}”`))]
+      : h("div", { class: "muted" }, `${scopeLabel(n.meta.scope)}. No example prompts yet: it is matched by the rule text.`));
   return h("div", { class: "card" },
-    what ? h("div", { class: "proposal" }, what, h("small", {}, " · new rule:")) : null,
+    what ? h("div", { class: "proposal" }, what, replaced.length ? h("small", {}, " · new rule:") : null) : null,
     body,
-    replaced.length
-      ? h("div", { class: "reason" }, h("b", {}, `Approve replaces ${replaced.length === 1 ? "this rule" : `these ${replaced.length} rules`}; Reject keeps ${replaced.length === 1 ? "it" : "them"} as ${replaced.length === 1 ? "it is" : "they are"}:`),
-          h("ul", {}, replaced.map((x) => h("li", {}, h("span", { class: "score" }, x.meta.id.slice(-6) + "  "), x.body))),
-          r.startsWith("Merges") ? null : h("div", {}, r))
-      : r ? h("div", { class: "reason" }, r) : null,
+    !review && r ? h("div", { class: "reason" }, r) : null,
+    review ? h("div", { class: "facts" }, changes, why, comesUp) : null,
     h("div", { class: "row" },
-      h("span", { class: "pill " + s }, n.meta.scope),
-      s !== "active" ? h("span", { class: "pill " + s, title: s === "rejected" ? "Not used, and not learned again" : s === "archived" ? "Not used; can be learned again" : "" }, s === "superseded" ? "replaced" : s) : null,
-      n.meta.kind === "discovery" ? h("span", { class: "pill kind", title: "Something the agent found out the hard way, not something you said" }, "discovery") : null,
+      h("span", { class: "pill " + s }, review ? scopeLabel(n.meta.scope) : n.meta.scope),
+      s !== "active" && !review ? h("span", { class: "pill " + s, title: s === "rejected" ? "Not used, and not learned again" : s === "archived" ? "Not used; can be learned again" : "" }, s === "superseded" ? "replaced" : s) : null,
+      n.meta.kind === "discovery" && !review ? h("span", { class: "pill kind", title: "Something the agent found out the hard way, not something you said" }, "discovery") : null,
       s === "rejected" && n.meta.rejected_reason ? h("span", { class: "tag", title: "Why it was turned down" }, state.inbox.reasons[n.meta.rejected_reason] || n.meta.rejected_reason) : null,
       n.meta.expires ? h("span", { class: "tag", title: "Archived automatically after this day" }, `until ${n.meta.expires}`) : null,
       used,
-      ...(n.meta.tags || []).map((t) => h("span", { class: "tag" }, t)),
-      h("span", { title: "extractor confidence" }, `conf ${Number(n.meta.confidence).toFixed(2)}`),
-      h("span", {}, [src.agent, src.project, src.date].filter(Boolean).join(" · ")),
-
+      ...(review ? [] : (n.meta.tags || []).map((t) => h("span", { class: "tag" }, t))),
+      review ? null : h("span", { title: "extractor confidence" }, `conf ${Number(n.meta.confidence).toFixed(2)}`),
+      review ? null : h("span", {}, [src.agent, src.project, src.date].filter(Boolean).join(" · ")),
       score != null ? h("span", { class: "score" }, `match ${score.toFixed(3)}`) : null,
-      h("span", { title: n.meta.id, class: "score" }, n.meta.id.slice(-6)),
+      h("span", { title: `${n.meta.id} · confidence ${Number(n.meta.confidence).toFixed(2)}${(n.meta.tags || []).length ? ` · ${n.meta.tags.join(", ")}` : ""}`, class: "score" }, n.meta.id.slice(-6)),
       actions),
     near,
     below,
@@ -677,7 +745,7 @@ function renderActivity(list) {
       if (e.type === "injected") {
         detail = h("div", {}, `${e.agent}${e.via === "action" ? ` · before ${e.tool || "an action"}` : e.via === "session" ? " · session start" : ""}${e.hits.length ? ` — ${e.hits.length} memor${e.hits.length === 1 ? "y" : "ies"}` : " — nothing relevant"}`,
           e.hits.length ? h("ul", {}, e.hits.map((hit) => h("li", {}, `${hit.score.toFixed(3)} · ${byId[hit.id]?.body ?? hit.id}`))) : null);
-      } else if (e.type === "tidy") detail = `${e.expired} expired, ${e.suggestions} suggestions, ${e.proposals} proposals`;
+      } else if (e.type === "tidy") detail = `${e.expired} expired, ${e.suggestions} suggestions, ${e.proposals} proposals${e.lapsed ? `, ${e.lapsed} unreviewed lessons put away` : ""}`;
       else if (e.type === "learned") detail = `${e.agent} via ${e.extractor}: ${e.created} new, ${e.duplicates} duplicate`;
       else detail = [e.id && (byId[e.id]?.body ?? e.id), e.status, e.by && `→ ${byId[e.by]?.body ?? e.by}`, e.via].filter(Boolean).join(" · ");
       return h("div", { class: "event" }, h("time", {}, new Date(e.ts).toLocaleString()), h("span", { class: "type" }, e.type), h("div", {}, detail));
@@ -1039,12 +1107,17 @@ function draw(force) {
     const byId = Object.fromEntries(state.notes.map((n) => [n.meta.id, n]));
     items = state.hits.filter((x) => byId[x.id]).map((x) => noteCard(byId[x.id], x.score));
   } else {
-    // Inbox: decisions about rules already in use first, then new lessons waiting for review.
-    items = [...state.stats.suggestions.map(decisionCard).filter(Boolean), ...inboxTopics()];
+    // Inbox: what is quickest to decide first (new lessons, then changes to rules in use, then
+    // decisions about the collection), so a short visit still clears something.
+    const units = [...inboxTopics(), ...state.stats.suggestions.map(decisionCard).filter(Boolean).map((c) => h("div", { class: "unit" }, c))];
+    state.at = Math.max(0, Math.min(state.at, units.length - 1));
+    state.units = units.length;
+    document.body.classList.toggle("onebyone", state.one && units.length > 1);
+    items = state.one && units.length > 1 ? [reviewBar(units.length), units[state.at]] : [units.length > 1 ? reviewBar(0) : null, ...units].filter(Boolean);
   }
   if (!state.hits && state.tab === "inbox") items.unshift(tidyBar());
   items = items.flat();
-  const hasCards = items.some((x) => !x.classList.contains("tidy"));
+  const hasCards = items.some((x) => !x.classList.contains("tidy") && !x.classList.contains("reviewbar"));
   const emptyText = state.hits ? "No matching memories." : "Nothing to review. New lessons you should check, and decisions about your rules, show up here.";
   list.replaceChildren(...items, ...(hasCards ? [] : [h("div", { class: "empty" }, mark(), emptyText)]));
 }
@@ -1059,13 +1132,34 @@ function inboxTopics() {
   const top = Object.fromEntries(waiting.map((n) => [n.meta.id, n.meta.id]));
   const find = (id) => (top[id] === id ? id : (top[id] = find(top[id])));
   for (const n of waiting) for (const x of ctx[n.meta.id]?.inbox || []) if (top[x.id]) top[find(x.id)] = find(n.meta.id);
+  // Proposals that would replace the same rule are alternatives: one decision, not several.
+  const rival = (a, b) => (a.meta.supersedes || []).some((id) => (b.meta.supersedes || []).includes(id));
+  for (const a of waiting) for (const b of waiting) if (a !== b && rival(a, b)) top[find(b.meta.id)] = find(a.meta.id);
   const groups = new Map();
   for (const n of waiting) groups.set(find(n.meta.id), [...(groups.get(find(n.meta.id)) || []), n]);
   const declined = (g) => g.every((n) => ctx[n.meta.id]?.rejected);
-  return [...groups.values()].sort((a, b) => declined(a) - declined(b)).map((g) => {
+  const effort = (g) => (declined(g) ? 10 : 0) + Math.max(...g.map((n) => Math.min((n.meta.supersedes || []).length, 2))) + (g.length > 1 ? 0.5 : 0);
+  const sure = (g) => Math.max(...g.map((n) => n.meta.confidence));
+  return [...groups.values()].sort((a, b) => effort(a) - effort(b) || sure(b) - sure(a)).map((g) => {
     const cards = g.map((n) => noteCard(n, null, ctx[n.meta.id]));
-    return g.length > 1 ? h("div", { class: "topic" }, h("h3", {}, `${g.length} lessons about the same thing`), cards) : cards[0];
+    const rivals = g.length > 1 && g.every((a) => g.some((b) => a !== b && rival(a, b)));
+    return g.length > 1
+      ? h("div", { class: "unit topic" }, h("h3", {}, rivals ? `${g.length} proposals for the same rule · approving one puts the others away` : `${g.length} lessons about the same thing`), cards)
+      : h("div", { class: "unit single" }, cards[0]);
   });
+}
+
+/** Lessons one at a time, with keys, or all of them on one page. */
+function reviewBar(total) {
+  const mode = (one) => () => { state.one = one; localStorage.setItem("garuna.inbox", one ? "one" : "all"); render(true); };
+  if (!total) return h("div", { class: "reviewbar" }, h("button", { class: "btn", onclick: mode(true) }, "Review one by one"));
+  const go = (d) => () => { state.at = (state.at + d + total) % total; render(true); };
+  return h("div", { class: "reviewbar" },
+    h("button", { class: "btn", onclick: go(-1), "aria-label": "Previous" }, "‹"),
+    h("span", {}, h("b", {}, `${state.at + 1} of ${total}`), " to decide"),
+    h("button", { class: "btn", onclick: go(1), "aria-label": "Next" }, "Skip ›"),
+    h("button", { class: "btn", onclick: mode(false) }, "Show all"),
+    h("span", { class: "keys" }, "Keys:", h("kbd", {}, "A"), " approve", h("kbd", {}, "E"), " edit", h("kbd", {}, "R"), " reject", h("kbd", {}, "J"), h("kbd", {}, "K"), " next, previous"));
 }
 
 /** Upkeep runs by itself once a day after a session is learned from; this runs it now. */
@@ -1078,7 +1172,7 @@ function tidyBar() {
     try {
       const r = await api("/api/tidy", { method: "POST" });
       const found = r.suggestions + r.proposals;
-      state.tidyMsg = found || r.expired ? `Done: ${found} thing${found === 1 ? "" : "s"} to decide${r.expired ? `, ${r.expired} expired rule${r.expired === 1 ? "" : "s"} retired` : ""}.` : "Done: nothing to tidy.";
+      state.tidyMsg = found || r.expired || r.lapsed ? `Done: ${found} thing${found === 1 ? "" : "s"} to decide${r.expired ? `, ${r.expired} expired rule${r.expired === 1 ? "" : "s"} retired` : ""}${r.lapsed ? `, ${r.lapsed} lesson${r.lapsed === 1 ? "" : "s"} nobody reviewed put away` : ""}.` : "Done: nothing to tidy.";
     } catch (e) { showError(e); } finally { state.busy = false; await refresh(); }
   } }, "Tidy up now");
   return h("div", { class: "tidy" }, btn, msg);
@@ -1089,6 +1183,17 @@ for (const b of document.querySelectorAll("#view button")) b.addEventListener("c
 const infoBtn = document.getElementById("infoBtn"), infoPop = document.getElementById("info");
 infoBtn.addEventListener("click", (ev) => { ev.stopPropagation(); infoPop.hidden = !infoPop.hidden; infoBtn.setAttribute("aria-expanded", String(!infoPop.hidden)); });
 document.addEventListener("click", (ev) => { if (!infoPop.hidden && !infoPop.contains(ev.target)) { infoPop.hidden = true; infoBtn.setAttribute("aria-expanded", "false"); } });
+// Reviewing one by one: a letter presses the button that shows it; J and K (or the arrows) move.
+document.addEventListener("keydown", (ev) => {
+  if (state.tab !== "inbox" || state.hits || !state.one || !(state.units > 1) || state.busy || ev.metaKey || ev.ctrlKey || ev.altKey || ev.target.closest?.("input, textarea, select, summary, [contenteditable]")) return;
+  const k = ev.key.toLowerCase();
+  const open = document.querySelector(".editor, .hold");
+  const step = k === "j" || k === "arrowright" ? 1 : k === "k" || k === "arrowleft" ? -1 : 0;
+  if (step) { if (open) return; ev.preventDefault(); state.at = (state.at + step + state.units) % state.units; return render(true); }
+  if (k === "escape" && open) return render(true);
+  const btn = k.length === 1 && !document.querySelector(".editor") ? document.querySelector(`.unit.single [data-key="${CSS.escape(k)}"]:not(:disabled)`) : null;
+  if (btn) { ev.preventDefault(); btn.click(); }
+});
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !infoPop.hidden) { infoPop.hidden = true; infoBtn.setAttribute("aria-expanded", "false"); infoBtn.focus(); } });
 document.getElementById("sort").addEventListener("change", (ev) => { state.sort = ev.target.value; render(); });
 let searchTimer;
