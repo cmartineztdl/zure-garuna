@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { tempDir } from "../../core/src/testing";
+import { tempDir } from "@zure-garuna/core/testing";
 import { runSetup, type SetupIO } from "./setup";
 
 const saved = { ...process.env };

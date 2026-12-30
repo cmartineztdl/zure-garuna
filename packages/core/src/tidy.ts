@@ -1,9 +1,9 @@
 import type { Config } from "./config";
 import { type CurateRule, curate } from "./curate";
 import type { Embedder } from "./embed";
-import { ALWAYS_TAG } from "./engine";
 import { fixedLanguage, type LLM, parseJsonObject, translateRules } from "./extract";
 import type { NoteIndex } from "./index-db";
+import { ALWAYS_TAG } from "./note";
 import { redact } from "./privacy";
 import { usageByNote } from "./stats";
 import type { Store, StoredNote } from "./store";

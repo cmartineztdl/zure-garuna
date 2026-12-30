@@ -1,4 +1,4 @@
-import type { CurateKind } from "../../src";
+import type { CurateKind } from "../internals";
 
 /** A collection of rules with how each is used, and what a good curator does with it. Synthetic. */
 export interface CurateCase {

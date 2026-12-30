@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { ConfigSchema, callServer, ensureToken, Garuna } from "@zure-garuna/core";
-import { FakeEmbedder, tempDir } from "../../core/src/testing";
+import { FakeEmbedder, tempDir } from "@zure-garuna/core/testing";
 import { createHandler } from "./server";
 
 /**

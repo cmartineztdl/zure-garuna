@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadConfig, writeDefaultConfig } from "./config";
-import { logError } from "./files";
+import { logError } from "./log";
 import { Store } from "./store";
 import { tempDir } from "./testing";
 

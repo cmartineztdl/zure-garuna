@@ -8,6 +8,9 @@
 import { appendFileSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { CASES, NOTES } from "./fixtures/retrieval";
+import { ACTION_CASES, SLACK_NOTE } from "./fixtures/retrieval-actions";
+import { BASE_OK, CLUSTER_NOTES, DISTRACTORS, EXTRA_CASES } from "./fixtures/retrieval-extended";
 import {
   actionText,
   actionTriggerText,
@@ -18,12 +21,10 @@ import {
   LocalEmbedder,
   NoteIndex,
   type RetrievalOptions,
+  releaseModels,
   retrieve,
   Store,
-} from "../src";
-import { CASES, NOTES } from "./fixtures/retrieval";
-import { ACTION_CASES, SLACK_NOTE } from "./fixtures/retrieval-actions";
-import { BASE_OK, CLUSTER_NOTES, DISTRACTORS, EXTRA_CASES } from "./fixtures/retrieval-extended";
+} from "./internals";
 
 const arg = (k: string) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : undefined);
 const flag = (k: string) => process.argv.includes(k);
@@ -272,3 +273,5 @@ if (worse.length) {
   process.exitCode = 1;
 }
 if (flag("--record")) appendFileSync(join(import.meta.dir, "RESULTS.md"), lines.join("\n") + "\n");
+// Exiting with the model loaded can crash Bun during teardown, which would fail the check at random.
+await releaseModels();

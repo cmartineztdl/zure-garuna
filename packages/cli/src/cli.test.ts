@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Store } from "@zure-garuna/core";
-import { tempDir } from "../../core/src/testing";
+import { tempDir } from "@zure-garuna/core/testing";
 
 const ENTRY = join(import.meta.dir, "index.ts");
 

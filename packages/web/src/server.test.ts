@@ -1,6 +1,6 @@
 import { describe, expect, setSystemTime, test } from "bun:test";
 import { ConfigSchema, Garuna, VERSION } from "@zure-garuna/core";
-import { FakeEmbedder, tempDir } from "../../core/src/testing";
+import { FakeEmbedder, tempDir } from "@zure-garuna/core/testing";
 import { createHandler } from "./server";
 
 const PORT = 47999;

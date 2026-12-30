@@ -4,9 +4,9 @@
 // Run: bun eval/gen-examples.ts [--langs en,es] [--out retrieval-examples.json]
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createLLM, generateSituations, loadConfig } from "../src";
 import { NOTES } from "./fixtures/retrieval";
 import { CLUSTER_NOTES, DISTRACTORS } from "./fixtures/retrieval-extended";
+import { createLLM, generateSituations, loadConfig } from "./internals";
 
 const arg = (k: string) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : undefined);
 const langs = arg("--langs")?.split(",").filter(Boolean) ?? [];

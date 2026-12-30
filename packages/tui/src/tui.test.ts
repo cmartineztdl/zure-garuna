@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { ConfigSchema, Garuna } from "@zure-garuna/core";
-import { FakeEmbedder, tempDir } from "../../core/src/testing";
+import { FakeEmbedder, tempDir } from "@zure-garuna/core/testing";
 import { renderScreen } from "./tui";
 
 const strip = (s: string) => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "");

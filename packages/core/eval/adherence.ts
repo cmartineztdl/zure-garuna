@@ -4,7 +4,7 @@
 // Run: bun run eval:adherence [--runs 3] [--record]   (extractor in GARUNA_CONFIG; default claude-cli:haiku)
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
-import { createLLM, formatBlock, loadConfig } from "../src";
+import { createLLM, formatBlock, loadConfig } from "./internals";
 
 type Case = { name: string; scope: string; rule: string; prompt: string; pass: RegExp; fail?: RegExp };
 

@@ -5,14 +5,12 @@ import { cosine, type Embedder, LocalEmbedder } from "./embed";
 import { createLLM, fixedLanguage, type LLM } from "./extract";
 import { type MatchParts, NoteIndex } from "./index-db";
 import { activate, addExamples, addTranslations, type LearnInput, type LearnResult, learn } from "./learn";
-import { isExpired, REJECT_REASONS, type RejectReason, type Status } from "./note";
+import { ALWAYS_TAG, isExpired, REJECT_REASONS, type RejectReason, type Status } from "./note";
 import { isDenied } from "./privacy";
 import { countWords, explain, formatBlock, inject, type Scored, triggerHit } from "./retrieve";
 import { forgetGiven, givenTo, pruneGiven, recordGiven } from "./sessions";
 import { Store, type StoredNote } from "./store";
 import { clearSuggestions, proposeCombined, type TidyResult, type Translation, tidy, translateNotes } from "./tidy";
-
-export const ALWAYS_TAG = "always";
 
 /** Rule texts this close say nearly the same thing (unrelated rules sit around 0.88 with this model). */
 export const RELATED = 0.92;

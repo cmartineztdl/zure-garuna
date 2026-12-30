@@ -4,8 +4,8 @@
 // This calls a real model (cost!). Fixtures are synthetic.
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
-import { CURATE_SYSTEM, type CurateProposal, type CurateRule, createLLM, curate, type LLMUsage, loadConfig, modelFor } from "../src";
 import { CURATE_CASES } from "./fixtures/curate";
+import { CURATE_SYSTEM, type CurateProposal, type CurateRule, createLLM, curate, type LLMUsage, loadConfig, modelFor } from "./internals";
 
 const arg = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
 const runs = Number(arg("--runs") ?? 3);

@@ -3,8 +3,17 @@
 // This calls a real model (cost!). Fixtures are synthetic.
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
-import { createLLM, EXTRACT_PROMPT_VERSION, extractLessons, extractSystem, type Lesson, loadConfig, redact, renderWindows } from "../src";
 import { CASES } from "./fixtures/extraction";
+import {
+  createLLM,
+  EXTRACT_PROMPT_VERSION,
+  extractLessons,
+  extractSystem,
+  type Lesson,
+  loadConfig,
+  redact,
+  renderWindows,
+} from "./internals";
 
 const runs = Number(process.argv.includes("--runs") ? process.argv[process.argv.indexOf("--runs") + 1] : 3);
 const cfg = loadConfig();

@@ -74,5 +74,10 @@ They live in `.claude/skills/`, which Claude Code and OpenCode both discover:
   once installed (`bun run smoke`), or when users would install a dependency
   with a known serious vulnerability. A better score moves the baseline up in
   the same change; a worse one needs its reason in `RESULTS.md`.
+- The linter holds the package boundaries (`overrides` in `biome.json`): core
+  imports no other package, adapters and UIs import only core, nobody reaches
+  into another package's files, and there are no import cycles. What core
+  offers is listed by name in `packages/core/src/index.ts`; test doubles come
+  from `@zure-garuna/core/testing`.
 - An ignored lint rule (`biome-ignore`) says why. An empty `catch` does too.
 - Prefer tests in `bun test` next to the code (`*.test.ts`).

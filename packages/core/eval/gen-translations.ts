@@ -1,8 +1,8 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createLLM, loadConfig, translateRules } from "../src";
 import { CASES, NOTES } from "./fixtures/retrieval";
 import { CLUSTER_NOTES, DISTRACTORS, EXTRA_CASES } from "./fixtures/retrieval-extended";
+import { createLLM, loadConfig, translateRules } from "./internals";
 
 const dir = join(import.meta.dir, "fixtures");
 const llm = createLLM(loadConfig().extractor);

@@ -1,9 +1,23 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**", "!**/*.html", "!**/*.svg", "!**/*.md"] },
-  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 140 },
-  "javascript": { "formatter": { "quoteStyle": "double" } },
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!**/*.html", "!**/*.svg", "!**/*.md"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 140
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double"
+    }
+  },
   "linter": {
     "rules": {
       "correctness": {
@@ -15,7 +29,8 @@
         "noExplicitAny": "error",
         "noAssignInExpressions": "off",
         "noControlCharactersInRegex": "off",
-        "noEmptyBlockStatements": "error"
+        "noEmptyBlockStatements": "error",
+        "noImportCycles": "error"
       },
       "style": {
         "noNonNullAssertion": "off",
@@ -23,5 +38,75 @@
         "useConst": "error"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/core/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["../../**"],
+                    "message": "Use what the other package exports."
+                  },
+                  {
+                    "group": ["@zure-garuna/*"],
+                    "message": "core does not know who uses it."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/adapter-claude/src/**", "packages/adapter-opencode/src/**", "packages/web/src/**", "packages/tui/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["../../**"],
+                    "message": "Use what the other package exports."
+                  },
+                  {
+                    "group": ["@zure-garuna/*", "!@zure-garuna/core", "!@zure-garuna/core/testing", "zure-garuna"],
+                    "message": "Adapters and UIs only depend on core; the CLI puts them together."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/cli/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["../../**"],
+                    "message": "Use what the other package exports."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

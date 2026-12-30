@@ -4,7 +4,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DEFAULT_RETRIEVAL, NoteIndex, retrieve, Store } from "../src";
+import { DEFAULT_RETRIEVAL, NoteIndex, retrieve, Store } from "./internals";
 
 const N = Number(process.argv[2] ?? 1000);
 const dir = mkdtempSync(join(tmpdir(), "garuna-bench-"));

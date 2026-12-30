@@ -3,8 +3,8 @@
 // Run: bun run eval:judge [--runs N] [--record]. This calls a real model (cost!). Fixtures are synthetic.
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
-import { createLLM, JUDGE_SYSTEM, judge, loadConfig, type Relation } from "../src";
 import { JUDGE_CASES } from "./fixtures/judge";
+import { createLLM, JUDGE_SYSTEM, judge, loadConfig, type Relation } from "./internals";
 
 const runs = Number(process.argv.includes("--runs") ? process.argv[process.argv.indexOf("--runs") + 1] : 3);
 const llm = createLLM(loadConfig().extractor);

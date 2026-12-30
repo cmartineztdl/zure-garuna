@@ -1,4 +1,4 @@
-import type { Relation } from "../../src";
+import type { Relation } from "../internals";
 
 /** A new lesson, the rules it is compared with, and what the judge should say about each. Synthetic. */
 export interface JudgeCase {

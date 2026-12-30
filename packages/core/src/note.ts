@@ -5,6 +5,8 @@ import { z } from "zod";
  * archived: retired without a judgement (expired, or unused and put away). Unlike a rejected
  * note it doesn't stop the same lesson from being learned again.
  */
+export const ALWAYS_TAG = "always";
+
 export const STATUSES = ["active", "inbox", "superseded", "rejected", "archived"] as const;
 export const KINDS = ["rule", "discovery"] as const;
 export type Kind = (typeof KINDS)[number];

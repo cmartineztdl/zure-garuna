@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigSchema, Garuna } from "@zure-garuna/core";
-import { FakeEmbedder, tempDir } from "../../core/src/testing";
+import { FakeEmbedder, tempDir } from "@zure-garuna/core/testing";
 import { handleHook } from "./hooks";
 import { ACTION_MATCHER, EVENTS, updateSettingsFile, withGaruna, withoutGaruna } from "./settings";
 
