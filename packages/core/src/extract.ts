@@ -98,19 +98,40 @@ export async function amendRule(llm: LLM, old: string, add: string, language?: s
 
 export const EXAMPLES_SYSTEM = `You help a memory system decide when to show a coding agent one of a developer's rules.
 
-For each numbered RULE, write 4 short prompts (4 to 15 words) that the developer might type to a coding agent in a situation where that rule matters. Each prompt must describe a task or question, as a developer would actually phrase it; never restate or mention the rule. Vary the situations: different tasks, files and phrasings. {LANGS}
+For each numbered RULE, answer two things.
 
-Respond with JSON only: {"examples":[["…","…","…","…"], …]} with exactly one array per RULE, in order.`;
+"examples": 4 short prompts (4 to 15 words) the developer might type to a coding agent in a situation where the rule matters. In each one the developer asks for a task and does NOT ask for what the rule says: these are the requests where an agent without the rule would get it wrong. A prompt that already contains the rule's instruction is useless, because the agent would follow it anyway. For the rule "Split the work into several commits grouped by change", write "Commit and push what we have" or "We are done, save this to git"; never "Commit this as separate commits". Each prompt is a task or question as a developer would phrase it, and names the kind of work the rule is about, so that it would not fit a rule about something else. Vary the situations: different tasks, files and phrasings. {LANGS}
 
-/** Example prompts for each rule (one call per batch). `languages` empty → the rule's own language. */
-export async function generateExamples(llm: LLM, rules: string[], languages: string[] = []): Promise<string[][]> {
+"triggers": only if the rule is about a step the AGENT takes by running one recognisable command (committing, opening a pull request, publishing a package, deploying): up to 3 commands as the agent types them, two words or more ("git commit", "gh pr create", "npm publish"). Never a single ordinary word, never a command the rule does not concern. [] for every other rule (how to answer, code style, facts about a project).
+
+Respond with JSON only: {"rules":[{"rule":1,"examples":["…","…","…","…"],"triggers":["…"]}, …]} with exactly one object per RULE, where "rule" is the number of the RULE the object answers.`;
+
+export interface Situation {
+  examples: string[];
+  triggers?: string[];
+}
+
+const usableTrigger = (t: string) => t.length <= 40 && /^\S+(\s+\S+)+$/.test(t);
+
+export async function generateSituations(llm: LLM, rules: string[], languages: string[] = []): Promise<Situation[]> {
   if (rules.length === 0) return [];
   const langs = languages.length
     ? `Write the prompts in these languages, spread evenly: ${languages.join(", ")}.`
     : "Write the prompts in the language the rule is written in.";
-  const out = parseJsonObject(await llm.complete(EXAMPLES_SYSTEM.replace("{LANGS}", langs), rules.map((r, i) => `RULE ${i + 1}: ${r}`).join("\n"), "examples")) as { examples?: unknown[] };
-  const ex = Array.isArray(out.examples) ? out.examples : [];
-  return rules.map((_, i) => (Array.isArray(ex[i]) ? (ex[i] as unknown[]).filter((x): x is string => typeof x === "string" && x.trim().length > 0).slice(0, 6) : []));
+  const out = parseJsonObject(await llm.complete(EXAMPLES_SYSTEM.replace("{LANGS}", langs), rules.map((r, i) => `RULE ${i + 1}: ${r}`).join("\n"), "examples")) as { rules?: unknown[]; examples?: unknown[] };
+  const rows = Array.isArray(out.rules) ? out.rules : Array.isArray(out.examples) ? out.examples.map((examples) => ({ examples })) : [];
+  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean) : []);
+  const objects = rows.filter((r): r is Record<string, unknown> => !!r && typeof r === "object");
+  const numbered = objects.length > 0 && objects.every((r) => Number.isInteger(r.rule));
+  return rules.map((_, i) => {
+    const row = ((numbered ? objects.find((r) => r.rule === i + 1) : rows[i] && typeof rows[i] === "object" ? rows[i] : undefined) ?? {}) as Record<string, unknown>;
+    const triggers = [...new Set(strings(row.triggers).map((t) => t.toLowerCase()))].filter(usableTrigger).slice(0, 3);
+    return { examples: strings(row.examples).slice(0, 6), ...(triggers.length ? { triggers } : {}) };
+  });
+}
+
+export async function generateExamples(llm: LLM, rules: string[], languages: string[] = []): Promise<string[][]> {
+  return (await generateSituations(llm, rules, languages)).map((s) => s.examples);
 }
 
 export const LessonSchema = z.object({

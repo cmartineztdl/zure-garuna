@@ -842,3 +842,171 @@ Details:
 - correction in Spanish → lesson in the configured language run 3: MISSED cursor — got []
 - temporary circumstance → lesson with an expiry run 2: MISSED by hand — got ["Do not publish releases by pushing tags that trigger the GitHub Actions release workflow while Actions minutes are exhausted. Build and publish releases manually from a local machine until the minutes are restored."]
 - temporary circumstance → lesson with an expiry run 2: EXTRA "Do not publish releases by pushing tags that trigger the GitHub Actions release workflow while Actions minutes are exhausted. Build and publish releases manually from a local machine until the minutes are restored." (conf 0.9)
+
+## Retrieval — 2026-12-30 — Xenova/multilingual-e5-small
+
+Scoring: calibrated; word bonus fades past 8 content words; examples: on; follow-up context: on (≤ 3 content words).
+
+### Suite: base — 22 notes, 30 prompts (5 negatives)
+Index build 1357 ms (incl. model load). retrieve() p50 3.8 ms, p95 6.5 ms.
+
+
+| calMin | precision | recall | recall* | F0.5 | negatives with noise |
+|---|---|---|---|---|---|
+| 2.00 | 0.73 | 0.69 | 0.69 | 0.72 | 2/5 |
+| 2.50 | 0.81 | 0.69 | 0.69 | 0.79 | 2/5 |
+| 3.00 | 0.84 | 0.66 | 0.66 | 0.80 | 1/5 |
+| 3.25 | 0.87 | 0.63 | 0.63 | 0.81 | 0/5 |
+| 3.50 | 0.95 | 0.63 | 0.63 | 0.86 | 0/5 |
+| 3.75 | 0.95 | 0.56 | 0.56 | 0.83 | 0/5 |
+| 4.00 (default) | 0.94 | 0.50 | 0.50 | 0.80 | 0/5 |
+| 4.50 | 0.94 | 0.47 | 0.47 | 0.78 | 0/5 |
+| 5.00 | 0.93 | 0.44 | 0.44 | 0.76 | 0/5 |
+
+Missed at default:
+- the tests are failing, can you check why? → bunTest
+- ejecuta los tests por favor → bunTest
+- add lodash so we can use debounce → noDeps, pnpm
+- install axios → noDeps
+- añade la librería date-fns → noDeps, pnpm
+- haz commit de esto → convCommits, branchFirst
+- this function takes some arbitrary data, how should I type the parameter? → noAny
+- explain what this module does → spanishReplies
+- add documentation comments to this file → noComments
+- add a column `archived_at` to the users table → datesUtc
+- add the new checkout redesign for users → featureFlags, i18nKeys
+- añade un botón de 'Guardar cambios' en la pantalla de perfil → i18nKeys
+
+Noise at default:
+- this function takes some arbitrary data, how should I type the parameter? → sqlParams
+
+### Suite: extended — 102 notes, 71 prompts (22 negatives)
+Index build 2191 ms (incl. model load). retrieve() p50 4.8 ms, p95 10.1 ms.
+
+
+| calMin | precision | recall | recall* | F0.5 | negatives with noise |
+|---|---|---|---|---|---|
+| 2.00 | 0.34 | 0.56 | 0.56 | 0.37 | 14/22 |
+| 2.50 | 0.35 | 0.56 | 0.56 | 0.38 | 13/22 |
+| 3.00 | 0.40 | 0.58 | 0.58 | 0.42 | 10/22 |
+| 3.25 | 0.46 | 0.56 | 0.56 | 0.48 | 6/22 |
+| 3.50 | 0.53 | 0.56 | 0.56 | 0.54 | 3/22 |
+| 3.75 | 0.54 | 0.53 | 0.53 | 0.54 | 3/22 |
+| 4.00 (default) | 0.58 | 0.51 | 0.51 | 0.56 | 1/22 |
+| 4.50 | 0.65 | 0.47 | 0.47 | 0.61 | 0/22 |
+| 5.00 | 0.70 | 0.44 | 0.44 | 0.63 | 0/22 |
+
+At default, by category:
+
+| category | prompts | precision | recall | noisy negatives |
+|---|---|---|---|---|
+| base | 25 | 0.56 | 0.44 | – |
+| chatty | 10 | 0.00 | – | 1/10 |
+| chatty-hit | 4 | 0.50 | 0.50 | – |
+| cluster | 7 | 0.45 | 0.71 | – |
+| crosslang | 7 | 0.83 | 0.63 | – |
+| followup | 7 | 0.80 | 0.50 | – |
+| negative | 11 | 0.00 | – | 0/11 |
+
+Missed at default:
+- the tests are failing, can you check why? → bunTest
+- ejecuta los tests por favor → bunTest
+- add lodash so we can use debounce → noDeps, pnpm
+- install axios → noDeps
+- añade la librería date-fns → noDeps, pnpm
+- haz commit de esto → convCommits, branchFirst
+- this function takes some arbitrary data, how should I type the parameter? → noAny
+- explain what this module does → spanishReplies
+- add documentation comments to this file → noComments
+- add a column `archived_at` to the users table → migrations, datesUtc
+- add the new checkout redesign for users → featureFlags, i18nKeys
+- change the response shape of GET /orders in the public API → apiVersioning
+- añade un botón de 'Guardar cambios' en la pantalla de perfil → i18nKeys
+- ¿Cómo escribo los tests de este módulo? → bunTest
+- arregla el bug del total negativo del carrito → testFirstBug
+- (after "install axios for the http client") yes, go ahead → noDeps
+- (after "add the new pricing page for customers") ok, ship it → featureFlags
+- (after "commit this") sí, dale → convCommits, branchFirst
+- instala axios → noDeps
+- guarda la fecha en que se creó el pedido → datesUtc
+- add the label text for the new settings button → i18nKeys
+- we need to remember when each invoice was paid. add a field for that to the invoices table and show it on the detail page, I think the customer wants to see it too → datesUtc
+- vale, ahora lanza los tests de todo el proyecto y dime si falla algo, que antes de seguir quiero estar seguro de que no hemos roto nada con el cambio → bunTest
+
+Noise at default:
+- run the unit tests → d42
+- the tests are failing, can you check why? → noDbMocks, testFirstBug
+- this function takes some arbitrary data, how should I type the parameter? → sqlParams, d34
+- debug why the API key isn't loaded, print the env → d51
+- style the signup form component → d22
+- add the new checkout redesign for users → d16, d26, d19
+- change the response shape of GET /orders in the public API → d51
+- fix the bug where the cart total goes negative → bunTest, d68
+- where should I put the tests for the new parser? → pytestFixtures, d42
+- add a test for the Avatar component → d23
+- ¿Cómo escribo los tests de este módulo? → pytestFixtures
+- ok, ship it → d68
+- add the label text for the new settings button → d63
+- the first item in the top bar should be the main view, and clicking the title should take the user back to it. right now it opens on the wrong page when there is nothing new → testFirstBug
+- it is at a good point right now, so after finishing merge everything and commit it. remember to write proper commit messages, I want the history to be readable → d57
+- we need to remember when each invoice was paid. add a field for that to the invoices table and show it on the detail page, I think the customer wants to see it too → d55
+
+### Suite: actions — 103 notes, 36 prompts (18 negatives)
+Tool calls matched through actionText(), triggers also looked for in the tool name and raw command; lexWeight 0.5.
+Index build 2025 ms (incl. model load). retrieve() p50 3.6 ms, p95 8.3 ms.
+
+
+| calMin | precision | recall | recall* | F0.5 | negatives with noise |
+|---|---|---|---|---|---|
+| 4.00 | 0.45 | 0.96 | 0.96 | 0.50 | 9/18 |
+| 4.50 | 0.54 | 0.91 | 0.91 | 0.59 | 4/18 |
+| 5.00 (default) | 0.62 | 0.91 | 0.91 | 0.66 | 1/18 |
+| 5.50 | 0.63 | 0.83 | 0.83 | 0.66 | 0/18 |
+| 6.00 | 0.63 | 0.83 | 0.83 | 0.66 | 0/18 |
+
+At default, by category:
+
+| category | prompts | precision | recall | noisy negatives |
+|---|---|---|---|---|
+| mcp | 3 | 0.75 | 1.00 | – |
+| negative | 18 | 0.00 | – | 1/18 |
+| shell | 15 | 0.62 | 0.90 | – |
+
+Missed at default:
+- Add axios as a dependency → noDeps
+- Show the environment file → envSecrets
+
+Noise at default:
+- Run the test suite → noDbMocks
+- Run unit tests → d42, noDbMocks
+- Run the users tests in watch mode → noDbMocks
+- Commit the changes → d62
+- Stage and commit everything → d62
+- Push the commits to main → d57
+- Start the services with Docker → d59
+- Open a pull request with all the changes → d58, d30
+- Run the database migrations → noDbMocks
+- github: create pull request
+Refactor billing, auth and the settings page
+This pull request bundles several refactors across the codebase. → d30
+- Read the package manifest → d0
+
+### Notes on this run: example prompts that do not state the rule, and commands as triggers
+
+What changed: the instruction that writes example prompts now asks for requests where the developer does not say what the rule says (an example that contains the rule's instruction only matches prompts where the agent would comply anyway), answers are matched to rules by number, and for a rule about a step the agent takes with one command the model also writes that command as a trigger ("git commit"). The action suite now looks for triggers in the raw command, as the hook does.
+
+Each row is one generation of the examples fixture with claude-cli:haiku, at the default threshold (precision / recall / negatives with noise):
+
+| examples | base | extended | actions |
+|---|---|---|---|
+| old wording, fixture of 2026-12-20, no triggers | 0.95 / 0.56 / 0 of 5 | 0.70 / 0.53 / 1 of 22 | 0.65 / 0.57 / 0 of 18 |
+| old wording, generated again, with triggers | 0.86 / 0.59 / 0 of 5 | 0.67 / 0.56 / 2 of 22 | 0.65 / 0.96 / 2 of 18 |
+| new wording, with triggers, first generation | 0.90 / 0.56 / 0 of 5 | 0.61 / 0.53 / 0 of 22 | 0.68 / 0.83 / 1 of 18 |
+| new wording, with triggers, this fixture | 0.94 / 0.50 / 0 of 5 | 0.58 / 0.51 / 1 of 22 | 0.62 / 0.91 / 1 of 18 |
+
+- Triggers are the gain: recall at action time goes from 0.57 to 0.83–0.96. Most of the "noise" they add in the action suite is a distractor rule about the same command (a rule about commits on `git commit`), which the fixture does not list as expected.
+- The new wording costs precision on prompts in the extended suite (0.58–0.61 against 0.67–0.70). Requests that do not state the rule are more general, so they sit closer to other rules. Kept because the old examples made a rule come up mostly when the user was already asking for it.
+- Two generations of the same wording differ by up to 0.09 in precision, so a single fixture is one sample.
+- Tried and dropped: letting the model also write the `when` line. With the same examples it lowered precision in the extended suite (0.65 → 0.58) and did not raise recall.
+- Without numbered answers the model shifted examples by one rule in a batch of 20 (rule N got the examples of rule N+1): precision fell to 0.51 in the extended suite. Answers now carry the rule number.
+

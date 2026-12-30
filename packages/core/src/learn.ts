@@ -1,7 +1,7 @@
 import type { Config } from "./config";
 import { detectContext, type ProjectContext, scopesFor } from "./context";
 import type { Embedder } from "./embed";
-import { amendRule, EXTRACT_PROMPT_VERSION, extractLessons, generateExamples, judge, type Lesson, type LLM, type TurnedDown } from "./extract";
+import { amendRule, EXTRACT_PROMPT_VERSION, extractLessons, generateSituations, judge, type Lesson, type LLM, type TurnedDown } from "./extract";
 import { REJECT_REASON_TEXT, type RejectReason } from "./note";
 import type { NoteIndex } from "./index-db";
 import { redact } from "./privacy";
@@ -276,10 +276,14 @@ export async function addExamples(
   for (let i = 0; i < todo.length; i += 20) {
     const batch = todo.slice(i, i + 20).flatMap((id) => deps.store.get(id) ?? []);
     try {
-      const ex = await generateExamples(deps.llm, batch.map((n) => n.body), cfg.examples.languages);
+      const found = await generateSituations(deps.llm, batch.map((n) => n.body), cfg.examples.languages);
       batch.forEach((n, j) => {
-        if (!ex[j]?.length) return;
-        deps.store.update(n.meta.id, (d) => void (d.meta.examples = ex[j]!.map(redact)));
+        const f = found[j];
+        if (!f?.examples.length) return;
+        deps.store.update(n.meta.id, (d) => {
+          d.meta.examples = f.examples.map(redact);
+          if (f.triggers?.length && !d.meta.triggers?.length) d.meta.triggers = f.triggers.map(redact);
+        });
         done++;
       });
     } catch (e) {

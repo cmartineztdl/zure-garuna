@@ -7,7 +7,7 @@
 import { appendFileSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { actionText, cosine, DEFAULT_ACTION_RETRIEVAL, DEFAULT_EMBEDDING_MODEL, DEFAULT_RETRIEVAL, LocalEmbedder, NoteIndex, type RetrievalOptions, retrieve, Store } from "../src";
+import { actionText, actionTriggerText, cosine, DEFAULT_ACTION_RETRIEVAL, DEFAULT_EMBEDDING_MODEL, DEFAULT_RETRIEVAL, LocalEmbedder, NoteIndex, type RetrievalOptions, retrieve, Store } from "../src";
 import { ACTION_CASES, SLACK_NOTE } from "./fixtures/retrieval-actions";
 import { CASES, NOTES } from "./fixtures/retrieval";
 import { BASE_OK, CLUSTER_NOTES, DISTRACTORS, EXTRA_CASES } from "./fixtures/retrieval-extended";
@@ -29,8 +29,9 @@ const embedder = new LocalEmbedder(model);
 // Example prompts per note, generated once by `bun eval/gen-examples.ts` (the generator never sees the test prompts).
 const EXAMPLES_PATH = join(import.meta.dir, "fixtures", arg("--examples-file") ?? "retrieval-examples.json");
 const examples: Record<string, string[]> = useExamples && existsSync(EXAMPLES_PATH) ? JSON.parse(readFileSync(EXAMPLES_PATH, "utf8")) : {};
+const commands = (examples as unknown as { _triggers?: Record<string, string[]> })._triggers ?? {};
 
-type Case = { prompt: string; expect: string[]; ok?: string[]; prev?: string; category: string };
+type Case = { prompt: string; expect: string[]; ok?: string[]; prev?: string; also?: string; category: string };
 const base: Case[] = CASES.map((c) => ({ ...c, category: c.expect.length ? "base" : "negative" }));
 const distractors = Object.fromEntries(DISTRACTORS.map((d, i) => [`d${i}`, d]));
 const suites = {
@@ -39,7 +40,7 @@ const suites = {
   // Tool calls instead of prompts (the PreToolUse path), against the whole extended store.
   actions: {
     notes: { ...NOTES, ...CLUSTER_NOTES, ...distractors, ...SLACK_NOTE },
-    cases: ACTION_CASES.map((c): Case => ({ prompt: actionText(c.tool, c.input), expect: c.expect, ok: c.ok, category: c.expect.length ? (c.tool === "Bash" ? "shell" : "mcp") : "negative" })),
+    cases: ACTION_CASES.map((c): Case => ({ prompt: actionText(c.tool, c.input), also: actionTriggerText(c.tool, c.input), expect: c.expect, ok: c.ok, category: c.expect.length ? (c.tool === "Bash" ? "shell" : "mcp") : "negative" })),
   },
 };
 
@@ -69,6 +70,7 @@ for (const name of (suiteArg === "both" ? ["base", "extended"] : suiteArg === "a
   for (const [key, body] of Object.entries(notes)) {
     const n = store.create({ body, scope: "global" });
     if (examples[key]) store.update(n.meta.id, (d) => void (d.meta.examples = examples[key]));
+    if (commands[key]) store.update(n.meta.id, (d) => void (d.meta.triggers = commands[key]));
     keyOf.set(n.meta.id, key);
   }
   const index = new NoteIndex(store, embedder);
@@ -94,7 +96,7 @@ for (const name of (suiteArg === "both" ? ["base", "extended"] : suiteArg === "a
     const misses: string[] = [], extras: string[] = [];
     for (const c of cases) {
       t = performance.now();
-      const got = (await retrieve(c.prompt, ["global"], { index, embedder }, { ...DEFAULT_RETRIEVAL, scoring, followupMaxWords, lexShort, ...suiteOpts, [thresholdKey]: th }, useFollowup ? { prev: c.prev ?? (unrelatedPrev ? cases[(cases.indexOf(c) + 7) % cases.length]!.prompt : undefined) } : {})).map((r) => keyOf.get(r.id)!);
+      const got = (await retrieve(c.prompt, ["global"], { index, embedder }, { ...DEFAULT_RETRIEVAL, scoring, followupMaxWords, lexShort, ...suiteOpts, [thresholdKey]: th }, { ...(useFollowup ? { prev: c.prev ?? (unrelatedPrev ? cases[(cases.indexOf(c) + 7) % cases.length]!.prompt : undefined) } : {}), also: c.also })).map((r) => keyOf.get(r.id)!);
       lat.push(performance.now() - t);
       const ok = new Set([...c.expect, ...(c.ok ?? [])]);
       const ctp = got.filter((k) => c.expect.includes(k)).length;
@@ -122,7 +124,7 @@ for (const name of (suiteArg === "both" ? ["base", "extended"] : suiteArg === "a
   const cur = rows.reduce((best, r) => (Math.abs(r.th - def) < Math.abs(best.th - def) ? r : best));
   log("");
   log(`### Suite: ${name} — ${Object.keys(notes).length} notes, ${cases.length} prompts (${negatives} negatives)`);
-  if (forActions) log(`Tool calls matched through actionText(); lexWeight ${DEFAULT_ACTION_RETRIEVAL.lexWeight}.`);
+  if (forActions) log(`Tool calls matched through actionText(), triggers also looked for in the tool name and raw command; lexWeight ${DEFAULT_ACTION_RETRIEVAL.lexWeight}.`);
   log(`Index build ${Math.round(buildMs)} ms (incl. model load). retrieve() p50 ${lat[Math.floor(lat.length / 2)]!.toFixed(1)} ms, p95 ${lat[Math.floor(lat.length * 0.95)]!.toFixed(1)} ms.`);
   log("");
   if (nearCopy.size) log(`Near-copies (an example ≥ 0.95 cosine to the test prompt), excluded from "recall*": ${[...nearCopy].map((p) => `"${p}"`).join(", ")}.`);

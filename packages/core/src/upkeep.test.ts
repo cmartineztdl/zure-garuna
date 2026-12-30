@@ -4,8 +4,10 @@ import { join } from "node:path";
 import { ConfigSchema } from "./config";
 import { curate, type CurateRule } from "./curate";
 import { Garuna } from "./engine";
-import { createLLM, type LLM, modelFor } from "./extract";
+import { createLLM, generateSituations, type LLM, modelFor } from "./extract";
+import { addExamples } from "./learn";
 import { triggerHit } from "./retrieve";
+import { Store } from "./store";
 import { GIVEN_MAX_AGE_MS, givenTo, pruneGiven, recordGiven } from "./sessions";
 import { computeStats, spread } from "./stats";
 import { FakeEmbedder, tempDir } from "./testing";
@@ -451,5 +453,38 @@ describe("deciding on a proposed lesson", () => {
     expect(worthProposing("merge", "One. Two. Three. Four.", ["A long rule that says one and two things.", "A long rule that says three and four things."])).toBe(false);
     expect(worthProposing("generalise", "Never force-push to main or to any shared branch, and commit only through the commit skill with the co-author line.", [a, a, a])).toBe(false);
     expect(worthProposing("generalise", "Never force-push to main.", [a, a, a])).toBe(true);
+  });
+});
+
+describe("when a rule comes up", () => {
+  const llm = (answer: unknown): LLM => ({ name: "scripted", complete: async () => JSON.stringify(answer) });
+
+  test("the model's commands are kept only when they are commands", async () => {
+    const out = await generateSituations(
+      llm({ rules: [{ rule: 1, examples: ["Commit and push what we have"], triggers: ["git commit", "Git Commit", "commit", "git push"] }, { rule: 2, examples: ["Explain this function"], triggers: [] }] }),
+      ["Split the work into several commits.", "Reply in the user's language."],
+    );
+    expect(out[0]).toEqual({ examples: ["Commit and push what we have"], triggers: ["git commit", "git push"] });
+    expect(out[1]).toEqual({ examples: ["Explain this function"] });
+  });
+
+  test("answers are matched to rules by their number, not by their place", async () => {
+    const out = await generateSituations(llm({ rules: [{ rule: 3, examples: ["third"] }, { rule: 1, examples: ["first"] }] }), ["a rule", "b rule", "c rule"]);
+    expect(out.map((o) => o.examples)).toEqual([["first"], [], ["third"]]);
+  });
+
+  test("an answer in the older shape still gives examples", async () => {
+    expect(await generateSituations(llm({ examples: [["Run the tests"]] }), ["Use bun test."])).toEqual([{ examples: ["Run the tests"] }]);
+  });
+
+  test("learning stores them without replacing what the user wrote", async () => {
+    const store = new Store(tempDir());
+    const fresh = store.create({ body: "Split the work into several commits.", scope: "global" });
+    const mine = store.create({ body: "Open pull requests as drafts.", scope: "global" });
+    store.update(mine.meta.id, (d) => void (d.meta.triggers = ["glab mr create"]));
+    const answer = { rules: [{ rule: 1, examples: ["Commit and push"], triggers: ["git commit"] }, { rule: 2, examples: ["Open the PR"], triggers: ["gh pr create"] }] };
+    await addExamples({ store, llm: llm(answer) }, { examples: { enabled: true, languages: [], backfillPerRun: 0 } }, [fresh.meta.id, mine.meta.id]);
+    expect(store.get(fresh.meta.id)!.meta).toMatchObject({ examples: ["Commit and push"], triggers: ["git commit"] });
+    expect(store.get(mine.meta.id)!.meta).toMatchObject({ examples: ["Open the PR"], triggers: ["glab mr create"] });
   });
 });
