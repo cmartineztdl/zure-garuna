@@ -15,7 +15,7 @@
     "@opencode/plugin": ">=2"
   },
   "devDependencies": {
-    "@opencode/plugin": "^2.6.6"
+    "@opencode/plugin": "^2.6.7"
   },
   "scripts": {
     "test": "bun test",
