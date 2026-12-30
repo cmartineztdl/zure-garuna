@@ -260,6 +260,14 @@ export class Garuna {
     return this.store.get(id)!;
   }
 
+  async approveTogether(ids: string[]): Promise<StoredNote[]> {
+    const notes = [...new Set(ids)].map((id) => this.store.get(id) ?? fail(`note not found: ${id}`));
+    if (notes.some((n) => n.meta.status !== "inbox")) throw new Error("only lessons waiting in the inbox can be approved");
+    for (const n of notes) activate(this.store, n.meta.id, undefined, notes.map((x) => x.meta.id));
+    await this.index.sync();
+    return notes.map((n) => this.store.get(n.meta.id)!);
+  }
+
   /**
    * Turns a lesson down for good. `reason` says why (REJECT_REASONS): it is kept on the note and
    * shown to the extractor, so the same kind of lesson stops being proposed.
@@ -339,7 +347,7 @@ export class Garuna {
    * Ends with one rule where there were several about the same thing: either one of them is
    * kept and the others are put away (`keep`), or a new rule (`text`) replaces them all.
    */
-  async combine(ids: string[], choice: { keep: string } | { text: string }): Promise<StoredNote> {
+  async combine(ids: string[], choice: { keep: string } | { text: string; scope?: string }): Promise<StoredNote> {
     const notes = [...new Set(ids)].map((id) => this.store.get(id) ?? fail(`note not found: ${id}`));
     if (notes.length < 2) throw new Error("two or more notes are needed");
     let result: StoredNote;
@@ -352,7 +360,7 @@ export class Garuna {
       const first = notes[0]!;
       result = this.store.create({
         body: text,
-        scope: notes.every((n) => n.meta.scope === first.meta.scope) ? first.meta.scope : "global",
+        scope: choice.scope ?? (notes.every((n) => n.meta.scope === first.meta.scope) ? first.meta.scope : "global"),
         tags: [...new Set(notes.flatMap((n) => n.meta.tags))].slice(0, 6),
         confidence: 1,
         source: { agent: "dashboard", date: new Date().toISOString().slice(0, 10) },

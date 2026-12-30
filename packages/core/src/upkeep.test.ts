@@ -531,5 +531,26 @@ describe("several lessons about the same thing", () => {
     expect(g.store.get(a.meta.id)!.meta).toMatchObject({ status: "superseded", superseded_by: one.meta.id });
     expect(g.store.get(b.meta.id)!.meta.status).toBe("superseded");
   });
+
+  test("proposals about different things can all be kept: the rule they change is retired once", async () => {
+    const g = Garuna.open({ config: ConfigSchema.parse({ storePath: tempDir() }), embedder: new FakeEmbedder(), llm: null });
+    const old = g.store.create({ body: "Post drafts only, in the channel's format.", scope: "global" });
+    const a = g.store.create({ body: "Post drafts only.", scope: "global", status: "inbox", supersedes: [old.meta.id] });
+    const b = g.store.create({ body: "Use the channel's format.", scope: "global", status: "inbox", supersedes: [old.meta.id] });
+    await g.approveTogether([a.meta.id, b.meta.id]);
+    expect(g.store.get(a.meta.id)!.meta.status).toBe("active");
+    expect(g.store.get(b.meta.id)!.meta.status).toBe("active");
+    expect(g.store.get(old.meta.id)!.meta).toMatchObject({ status: "superseded", superseded_by: a.meta.id });
+  });
+
+  test("proposals to change one rule become one rule in its place, where that rule applied", async () => {
+    const g = Garuna.open({ config: ConfigSchema.parse({ storePath: tempDir() }), embedder: new FakeEmbedder(), llm: null });
+    const old = g.store.create({ body: "Post drafts only.", scope: "project:acme/shop" });
+    const a = g.store.create({ body: "Post drafts only, never to shared channels.", scope: "global", status: "inbox", supersedes: [old.meta.id] });
+    const b = g.store.create({ body: "Post drafts only, in the channel's format.", scope: "project:acme/shop", status: "inbox", supersedes: [old.meta.id] });
+    const one = await g.combine([old.meta.id, a.meta.id, b.meta.id], { text: "Post drafts only, in the channel's format, never to shared channels.", scope: old.meta.scope });
+    expect(one.meta).toMatchObject({ status: "active", scope: "project:acme/shop" });
+    for (const n of [old, a, b]) expect(g.store.get(n.meta.id)!.meta).toMatchObject({ status: "superseded", superseded_by: one.meta.id });
+  });
 });
 

@@ -220,7 +220,7 @@ export async function learn(
 const isBroad = (n: { meta: { scope: string; tags: string[] } }) => n.meta.scope === "global" || n.meta.tags.includes("always");
 
 /** inbox → active, applying any supersede the note proposed. */
-export function activate(store: Store, id: string, reason?: string): void {
+export function activate(store: Store, id: string, reason?: string, together: string[] = []): void {
   const note = store.get(id);
   if (!note) throw new Error(`note not found: ${id}`);
   store.setStatus(id, "active", reason ? { reason } : {});
@@ -229,7 +229,7 @@ export function activate(store: Store, id: string, reason?: string): void {
   // Another proposal that would replace one of the same rules was written against wording that
   // is gone now: approved later, it would sit next to this rule instead of replacing anything.
   for (const other of store.list().notes)
-    if (other.meta.status === "inbox" && other.meta.id !== id && other.meta.supersedes.some((t) => targets.includes(t)))
+    if (other.meta.status === "inbox" && other.meta.id !== id && !together.includes(other.meta.id) && other.meta.supersedes.some((t) => targets.includes(t)))
       store.setStatus(other.meta.id, "archived", { reason: "outdated", by: id });
 }
 
