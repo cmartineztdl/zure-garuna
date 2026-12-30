@@ -85,7 +85,7 @@ kept. To connect by hand instead of through setup:
 Zure Garuna works on its own once installed. To look at what it learned:
 
 ```sh
-garuna ui                  # dashboard: inbox review, edit, search, usage per note and per day
+garuna ui                  # dashboard: inbox review, edit, search, cost and usage per rule
 garuna tui                 # the same review in the terminal, with how often each note was injected
 garuna inbox               # lessons waiting for approval
 garuna approve <id>        # ids can be shortened to their last characters
