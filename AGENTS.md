@@ -71,7 +71,7 @@ They live in `.claude/skills/`, which Claude Code and OpenCode both discover:
 - `bun install` turns on `.githooks/pre-commit`: lint on the staged files, then
   the typecheck. CI runs the same and more. Don't skip it with `--no-verify`.
 - CI also fails when total coverage drops (`bun run coverage`), when retrieval
-  scores under `eval/fixtures/retrieval-baseline.json`
+  scores under `eval/fixtures/retrieval-baseline.json` for its platform
   (`bun run eval:retrieval --check`), when the built npm package doesn't work
   once installed (`bun run smoke`), or when users would install a dependency
   with a known serious vulnerability. A better score moves the baseline up in

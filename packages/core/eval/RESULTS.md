@@ -1525,3 +1525,17 @@ Default threshold, precision / recall / negatives with noise:
 - The translated text first brought noise on unrelated Spanish prompts (3 of 22) through function words counted as shared words ("sobre", "antes", "hacer"). The stopword list now covers them: 1 of 22.
 - On a copy of a real store (82 rules in use) with 400 real prompts replayed, 223 of them in Spanish: Spanish prompts that got a rule went from 112 to 161, English ones from 76 to 85, rules given in all from 269 to 397. Reading 36 of the gained ones, 16 were relevant, about the share the engine already has on real prompts. So it finds more, at the same hit rate, and gives more text to the agent.
 
+
+## Retrieval by platform — 2026-12-30 — Xenova/multilingual-e5-small
+
+Same commit, lockfile and settings, precision / recall / negatives with noise at the default threshold:
+
+| platform | base | extended | actions |
+|---|---|---|---|
+| macOS, ARM (where every other run here was made) | 0.90 / 0.56 / 0 of 5 | 0.63 / 0.51 / 0 of 22 | 0.76 / 0.70 / 0 of 18 |
+| Linux, ARM (GitHub runner) | 0.90 / 0.56 / 0 of 5 | 0.58 / 0.47 / 1 of 22 | 0.76 / 0.70 / 0 of 18 |
+| Linux, x64 (GitHub runner) | 0.89 / 0.53 / 0 of 5 | 0.57 / 0.47 / 1 of 22 | 0.76 / 0.70 / 0 of 18 |
+
+- The rules that change are those close to the threshold. A clean clone on the Mac scores the same as the working copy, so nothing local explains it. The likely cause is how the runtime computes the 8-bit weights on each platform; not confirmed (a run with full-precision weights on both would tell).
+- `--check` compares with the baseline of its own platform. CI runs it on Linux ARM.
+- The thresholds were tuned on the Mac, so in a large store Linux gets slightly worse matches.

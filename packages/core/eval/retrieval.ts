@@ -82,9 +82,16 @@ const sweep =
   scoring === "calibrated" ? [2.0, 2.5, 3.0, 3.25, 3.5, 3.75, 4.0, 4.5, 5.0] : [1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5];
 const promptDef = DEFAULT_RETRIEVAL[thresholdKey];
 
-/** The least each suite may score at the default threshold. The margin covers differences between CPUs. */
+/** The least each suite may score at the default threshold. The margin covers differences between CPUs of one platform. */
 type Score = { precision: number; recall: number; noise: number };
-const baseline: Record<string, Score> = check ? fixture("retrieval-baseline.json") : {};
+const platform = `${process.platform}-${process.arch}`;
+const baseline: Record<string, Score> | undefined = check ? fixture("retrieval-baseline.json")[platform] : {};
+if (!baseline) {
+  console.error(
+    `No baseline for ${platform}: the model scores differently on each platform. Measure it on main and add it to the fixture.`,
+  );
+  process.exit(1);
+}
 const CHECK_MARGIN = 0.03;
 const worse: string[] = [];
 
@@ -269,7 +276,7 @@ for (const name of (suiteArg === "both"
   }
 }
 if (worse.length) {
-  console.error(`\nRetrieval got worse than the baseline:\n- ${worse.join("\n- ")}`);
+  console.error(`\nRetrieval got worse than the baseline for ${platform}:\n- ${worse.join("\n- ")}`);
   process.exitCode = 1;
 }
 if (flag("--record")) appendFileSync(join(import.meta.dir, "RESULTS.md"), lines.join("\n") + "\n");

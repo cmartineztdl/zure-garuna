@@ -1,17 +1,53 @@
 {
-  "base": {
-    "precision": 0.9,
-    "recall": 0.56,
-    "noise": 0
+  "darwin-arm64": {
+    "base": {
+      "precision": 0.9,
+      "recall": 0.56,
+      "noise": 0
+    },
+    "extended": {
+      "precision": 0.63,
+      "recall": 0.51,
+      "noise": 0
+    },
+    "actions": {
+      "precision": 0.76,
+      "recall": 0.7,
+      "noise": 0
+    }
   },
-  "extended": {
-    "precision": 0.63,
-    "recall": 0.51,
-    "noise": 0
+  "linux-arm64": {
+    "base": {
+      "precision": 0.9,
+      "recall": 0.56,
+      "noise": 0
+    },
+    "extended": {
+      "precision": 0.58,
+      "recall": 0.47,
+      "noise": 1
+    },
+    "actions": {
+      "precision": 0.76,
+      "recall": 0.7,
+      "noise": 0
+    }
   },
-  "actions": {
-    "precision": 0.76,
-    "recall": 0.7,
-    "noise": 0
+  "linux-x64": {
+    "base": {
+      "precision": 0.89,
+      "recall": 0.53,
+      "noise": 0
+    },
+    "extended": {
+      "precision": 0.57,
+      "recall": 0.47,
+      "noise": 1
+    },
+    "actions": {
+      "precision": 0.76,
+      "recall": 0.7,
+      "noise": 0
+    }
   }
 }
