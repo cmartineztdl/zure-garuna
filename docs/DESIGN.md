@@ -95,6 +95,9 @@ Adapters stay thin: they translate agent events into `Garuna` facade calls
 
 ### Store layout
 
+The store's directory is `0700`, set again each time it is opened, so other users of the machine
+can't read anything in it whatever mode each file has. Only group and other permissions are removed.
+
 ```
 notes/<ulid>.md     source of truth (one lesson per file)
 index.sqlite        rebuildable cache: scope, status, tags, body, hash, vector

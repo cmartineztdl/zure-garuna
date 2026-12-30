@@ -1,6 +1,6 @@
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { callServer, finishSession, Garuna, isDenied, serverAlive, spawnDetached, staleSessions, toolSummary, trackSession, type Turn } from "@zure-garuna/core";
+import { callServer, finishSession, Garuna, isDenied, logError, serverAlive, spawnDetached, staleSessions, toolSummary, trackSession, type Turn } from "@zure-garuna/core";
 import { Plugin } from "@opencode/plugin";
 
 export const AGENT = "opencode";
@@ -77,14 +77,6 @@ export async function injectBlock(g: Garuna, req: InjectRequest, call: typeof ca
   return g.inject(req);
 }
 
-function logError(g: Garuna | null, err: unknown) {
-  try {
-    const dir = join(g?.config.storePath ?? "/tmp", "logs");
-    mkdirSync(dir, { recursive: true });
-    appendFileSync(join(dir, "garuna.log"), `${new Date().toISOString()} opencode ${(err as Error)?.stack ?? err}\n`);
-  } catch {}
-}
-
 export default Plugin.define({
   id: "zure-garuna",
   async setup(ctx) {
@@ -93,7 +85,7 @@ export default Plugin.define({
     try {
       g = Garuna.open();
     } catch (err) {
-      logError(null, err);
+      logError(null, "opencode", err);
       return;
     }
     const garuna = g;
@@ -117,7 +109,7 @@ export default Plugin.define({
           if (!isDenied(cwd, garuna.config.privacy.denylist)) trackSession(garuna.store, { agent: AGENT, session: event.sessionID, cwd });
           cache.set(event.sessionID, text.trim() ? await injectBlock(garuna, { prompt: text, cwd, agent: AGENT, session: event.sessionID }) : "");
         } catch (err) {
-          logError(garuna, err);
+          logError(garuna.config, "opencode", err);
         }
       }),
     );
@@ -129,7 +121,7 @@ export default Plugin.define({
           const always = garuna.alwaysBlock(cwd, { agent: AGENT, session: event.sessionID });
           if (always) event.system.push({ type: "text", text: always });
         } catch (err) {
-          logError(garuna, err);
+          logError(garuna.config, "opencode", err);
         }
         const block = cache.get(event.sessionID);
         if (block) event.system.push({ type: "text", text: block });
@@ -158,7 +150,7 @@ export default Plugin.define({
         }
         return true;
       } catch (err) {
-        logError(garuna, err);
+        logError(garuna.config, "opencode", err);
         return false;
       }
     };

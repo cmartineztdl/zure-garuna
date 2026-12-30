@@ -4,7 +4,10 @@ import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { DEFAULT_ACTION_RETRIEVAL } from "./action";
 import { DEFAULT_EMBEDDING_MODEL } from "./embed";
+import { ownerOnly } from "./files";
 import { DEFAULT_RETRIEVAL } from "./retrieve";
+
+const DEFAULT_STORE = "~/.local/share/garuna";
 
 const expandHome = (p: string) => (p === "~" || p.startsWith("~/") ? join(homedir(), p.slice(1)) : p);
 
@@ -42,7 +45,7 @@ export const ProviderSchema = z.discriminatedUnion("provider", [
 export type ProviderConfig = z.infer<typeof ProviderSchema>;
 
 export const ConfigSchema = z.object({
-  storePath: z.string().default("~/.local/share/garuna"),
+  storePath: z.string().default(DEFAULT_STORE),
   embedding: z.object({ model: z.string().default(DEFAULT_EMBEDDING_MODEL) }).prefault({}),
   retrieval: z
     .object({
@@ -184,10 +187,18 @@ export function configPath(): string {
   return expandHome(process.env.GARUNA_CONFIG ?? "~/.config/garuna/config.json");
 }
 
+/** Where the store is when no config says otherwise. */
+export function defaultStorePath(): string {
+  return resolve(expandHome(process.env.GARUNA_STORE ?? DEFAULT_STORE));
+}
+
 /** File config + GARUNA_STORE override, with paths expanded. */
 export function loadConfig(path = configPath()): Config {
   let raw: unknown = {};
-  if (existsSync(path)) raw = JSON.parse(readFileSync(path, "utf8"));
+  if (existsSync(path)) {
+    ownerOnly(path);
+    raw = JSON.parse(readFileSync(path, "utf8"));
+  }
   const cfg = ConfigSchema.parse(raw);
   cfg.storePath = resolve(expandHome(process.env.GARUNA_STORE ?? cfg.storePath));
   cfg.privacy.denylist = cfg.privacy.denylist.map(expandHome);
@@ -196,7 +207,7 @@ export function loadConfig(path = configPath()): Config {
 
 export function writeDefaultConfig(path = configPath()): boolean {
   if (existsSync(path)) return false;
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(ConfigSchema.parse({}), null, 2) + "\n");
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  writeFileSync(path, JSON.stringify(ConfigSchema.parse({}), null, 2) + "\n", { mode: 0o600 });
   return true;
 }

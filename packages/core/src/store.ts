@@ -1,5 +1,6 @@
 import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { ownerOnly } from "./files";
 import { isExpired, type Kind, type Note, type NoteMeta, NoteParseError, parseNote, serializeNote, type Status } from "./note";
 import { ulid } from "./ulid";
 
@@ -39,7 +40,8 @@ export class Store {
   constructor(readonly root: string) {
     this.notesDir = join(root, "notes");
     this.eventsPath = join(root, "events.jsonl");
-    mkdirSync(this.notesDir, { recursive: true });
+    mkdirSync(this.notesDir, { recursive: true, mode: 0o700 });
+    ownerOnly(root); // stores created before 0.3 were readable by every user of the machine
   }
 
   pathFor(id: string): string {
@@ -167,7 +169,7 @@ export class Store {
 
   setState(key: string, value: unknown): void {
     mkdirSync(join(this.root, "state"), { recursive: true });
-    writeFileSync(join(this.root, "state", `${safeKey(key)}.json`), JSON.stringify(value));
+    writeFileSync(join(this.root, "state", `${safeKey(key)}.json`), JSON.stringify(value), { mode: 0o600 });
   }
 
   /** State entries whose key starts with `prefix`, newest write last. */
@@ -231,13 +233,13 @@ export class Store {
   }
 
   log(event: StoreEvent): void {
-    appendFileSync(this.eventsPath, JSON.stringify({ ts: new Date().toISOString(), ...event }) + "\n");
+    appendFileSync(this.eventsPath, JSON.stringify({ ts: new Date().toISOString(), ...event }) + "\n", { mode: 0o600 });
   }
 
   private write(note: Note): StoredNote {
     const path = this.pathFor(note.meta.id);
     const tmp = `${path}.${process.pid}.tmp`;
-    writeFileSync(tmp, serializeNote(note));
+    writeFileSync(tmp, serializeNote(note), { mode: 0o600 });
     renameSync(tmp, path); // atomic on the same filesystem
     return this.readPath(path);
   }

@@ -12,6 +12,9 @@ entries come from the Conventional Commits since the previous tag.
   opens the page with a link that works once; a bookmark keeps working in a
   browser that has signed in.
 - `/api/health` no longer says where the store is.
+- The store and the config file are closed to other users of the machine. An
+  existing store is closed the next time it is opened. Errors are no longer
+  logged to `/tmp` when the config can't be read.
 
 ## 0.2.0 (2026-12-28)
 

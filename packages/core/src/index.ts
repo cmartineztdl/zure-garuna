@@ -3,6 +3,7 @@ export * from "./context";
 export * from "./embed";
 export * from "./engine";
 export * from "./extract";
+export * from "./files";
 export * from "./index-db";
 export * from "./learn";
 export * from "./note";

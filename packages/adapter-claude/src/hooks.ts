@@ -1,6 +1,4 @@
-import { appendFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
-import { callServer, type Config, ensureServer as ensureRunning, Garuna, isDenied, loadConfig, selfCommand, spawnDetached, staleSessions, Store, takeLearnedNotice, type TrackedSession, trackSession } from "@zure-garuna/core";
+import { callServer, type Config, ensureServer as ensureRunning, Garuna, isDenied, loadConfig, logError, selfCommand, spawnDetached, staleSessions, Store, takeLearnedNotice, type TrackedSession, trackSession } from "@zure-garuna/core";
 
 /** Subset of Claude Code's hook stdin we rely on. Extra fields are ignored. */
 export interface HookInput {
@@ -52,14 +50,6 @@ export function actionOutput(res: { block: string; hold: boolean; notice: string
       ? { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: res.notice }
       : { hookEventName: "PreToolUse", additionalContext: res.block },
   });
-}
-
-function logError(cfg: Config | null, err: unknown): void {
-  try {
-    const dir = join(cfg?.storePath ?? "/tmp", "logs");
-    mkdirSync(dir, { recursive: true });
-    appendFileSync(join(dir, "garuna.log"), `${new Date().toISOString()} claude-hook ${(err as Error)?.stack ?? err}\n`);
-  } catch {}
 }
 
 async function ensureServer(cfg: Config, spawn: Spawn): Promise<void> {
@@ -167,7 +157,7 @@ export async function handleHook(
       }
     }
   } catch (err) {
-    logError(cfg, err);
+    logError(cfg, "claude-hook", err);
     return "";
   }
 }
