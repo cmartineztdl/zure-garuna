@@ -144,8 +144,8 @@ active ──newer conflicting note──▶ superseded (kept, never injected)
   positive vector, the note is `blocked`. `triggers` (`triggerHit`): a hit
   passes whatever the score, beats `not`, and is also looked for in the tool
   name and raw command at action time (`actionTriggerText`). A trigger hit at
-  action time also holds the call once (`actions.holdOnTrigger`, default
-  true). `generateSituations` writes examples and, for rules about a step the
+  action time also holds the call once when the trigger is a command of two
+  words or more (`isCommand`; `actions.holdOnTrigger`, default true). `generateSituations` writes examples and, for rules about a step the
   agent takes with one command, triggers (two words or more, never over the
   user's own); examples must not state the rule.
 - `Garuna.explainNote(prompt, id, draft)` scores a note with unsaved match

@@ -168,8 +168,10 @@ and change this:
   rule must stay out of; `triggers` lists words or phrases (`*` is a
   wildcard) that always bring it up. For a rule about a step the agent takes
   with one command, such as committing, the trigger is written for you
-  (`git commit`). A command that contains a trigger waits once, so the agent
-  reads the rule before it runs (`actions.holdOnTrigger`).
+  (`git commit`). A command that contains a trigger of two words or more
+  waits once, so the agent reads the rule before it runs
+  (`actions.holdOnTrigger`); a single-word trigger brings the rule up without
+  making the command wait.
 - `retrieval.calMin` in the settings (4 by default) is the bar every rule has
   to reach. Raise it if rules come up too easily.
 

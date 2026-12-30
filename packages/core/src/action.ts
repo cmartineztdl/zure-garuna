@@ -58,3 +58,6 @@ export function holdsTool(tool: string, patterns: string[]): boolean {
 }
 
 export const HOLD_NOTICE = "Zure Garuna: rules the user saved apply to this action. Follow them, then call the tool again if it is still the right step (this notice is shown once per rule).";
+
+export const isCommand = (trigger: string) => /^\S+(\s+\S+)+$/.test(trigger.trim()) && !trigger.includes("*");
+

@@ -1,5 +1,6 @@
 import { tmpdir } from "node:os";
 import { z } from "zod";
+import { isCommand } from "./action";
 import type { ProviderConfig } from "./config";
 
 export const EXTRACT_PROMPT_VERSION = "9";
@@ -102,7 +103,7 @@ For each numbered RULE, answer two things.
 
 "examples": 4 short prompts (4 to 15 words) the developer might type to a coding agent in a situation where the rule matters. In each one the developer asks for a task and does NOT ask for what the rule says: these are the requests where an agent without the rule would get it wrong. A prompt that already contains the rule's instruction is useless, because the agent would follow it anyway. For the rule "Split the work into several commits grouped by change", write "Commit and push what we have" or "We are done, save this to git"; never "Commit this as separate commits". Each prompt is a task or question as a developer would phrase it, and names the kind of work the rule is about, so that it would not fit a rule about something else. Vary the situations: different tasks, files and phrasings. {LANGS}
 
-"triggers": only if the rule is about a step the AGENT takes by running one recognisable command (committing, opening a pull request, publishing a package, deploying): up to 3 commands as the agent types them, two words or more ("git commit", "gh pr create", "npm publish"). Never a single ordinary word, never a command the rule does not concern. [] for every other rule (how to answer, code style, facts about a project).
+"triggers": only if the rule says how the AGENT must do a step that changes something outside the conversation and that it does by running one recognisable command (committing, pushing, opening a pull request, publishing a package, deploying): the command the agent is about to run at the moment it needs the rule, two words or more, up to 3 ("git commit", "gh pr create", "npm publish"). Never a command the rule tells the agent to use instead, never a command that only reads or checks (show, status, view, list, log, diff), never a single ordinary word. [] for every other rule (how to answer, code style, how to look something up, facts about a project).
 
 Respond with JSON only: {"rules":[{"rule":1,"examples":["…","…","…","…"],"triggers":["…"]}, …]} with exactly one object per RULE, where "rule" is the number of the RULE the object answers.`;
 
@@ -111,7 +112,7 @@ export interface Situation {
   triggers?: string[];
 }
 
-const usableTrigger = (t: string) => t.length <= 40 && /^\S+(\s+\S+)+$/.test(t);
+const usableTrigger = (t: string) => t.length <= 40 && isCommand(t);
 
 export async function generateSituations(llm: LLM, rules: string[], languages: string[] = []): Promise<Situation[]> {
   if (rules.length === 0) return [];

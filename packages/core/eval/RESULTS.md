@@ -1010,3 +1010,154 @@ Each row is one generation of the examples fixture with claude-cli:haiku, at the
 - Tried and dropped: letting the model also write the `when` line. With the same examples it lowered precision in the extended suite (0.65 → 0.58) and did not raise recall.
 - Without numbered answers the model shifted examples by one rule in a batch of 20 (rule N got the examples of rule N+1): precision fell to 0.51 in the extended suite. Answers now carry the rule number.
 
+
+## Retrieval — 2026-12-30 — Xenova/multilingual-e5-small
+
+Scoring: calibrated; word bonus fades past 8 content words; examples: on; follow-up context: on (≤ 3 content words).
+
+### Suite: base — 22 notes, 30 prompts (5 negatives)
+Index build 918 ms (incl. model load). retrieve() p50 2.8 ms, p95 4.0 ms.
+
+
+| calMin | precision | recall | recall* | F0.5 | negatives with noise |
+|---|---|---|---|---|---|
+| 2.00 | 0.68 | 0.72 | 0.72 | 0.68 | 3/5 |
+| 2.50 | 0.70 | 0.72 | 0.72 | 0.70 | 2/5 |
+| 3.00 | 0.76 | 0.69 | 0.69 | 0.74 | 1/5 |
+| 3.25 | 0.78 | 0.66 | 0.66 | 0.75 | 1/5 |
+| 3.50 | 0.87 | 0.63 | 0.63 | 0.81 | 0/5 |
+| 3.75 | 0.90 | 0.59 | 0.59 | 0.82 | 0/5 |
+| 4.00 (default) | 0.90 | 0.56 | 0.56 | 0.80 | 0/5 |
+| 4.50 | 0.89 | 0.50 | 0.50 | 0.77 | 0/5 |
+| 5.00 | 0.87 | 0.41 | 0.41 | 0.71 | 0/5 |
+
+Missed at default:
+- ejecuta los tests por favor → bunTest
+- add lodash so we can use debounce → noDeps, pnpm
+- install axios → noDeps
+- añade la librería date-fns → noDeps
+- commit these changes → branchFirst
+- haz commit de esto → convCommits, branchFirst
+- this function takes some arbitrary data, how should I type the parameter? → noAny
+- explain what this module does → spanishReplies
+- add documentation comments to this file → noComments
+- save the time the order was created → datesUtc
+- add the new checkout redesign for users → featureFlags, i18nKeys
+
+Noise at default:
+- this function takes some arbitrary data, how should I type the parameter? → sqlParams
+- the Go handler returns an error from the db call, improve the error handling → railsRescue
+
+### Suite: extended — 102 notes, 71 prompts (22 negatives)
+Index build 1624 ms (incl. model load). retrieve() p50 3.4 ms, p95 6.9 ms.
+
+
+| calMin | precision | recall | recall* | F0.5 | negatives with noise |
+|---|---|---|---|---|---|
+| 2.00 | 0.31 | 0.54 | 0.54 | 0.34 | 14/22 |
+| 2.50 | 0.34 | 0.56 | 0.56 | 0.37 | 13/22 |
+| 3.00 | 0.38 | 0.56 | 0.56 | 0.41 | 9/22 |
+| 3.25 | 0.43 | 0.54 | 0.54 | 0.45 | 5/22 |
+| 3.50 | 0.50 | 0.54 | 0.54 | 0.51 | 3/22 |
+| 3.75 | 0.57 | 0.53 | 0.53 | 0.56 | 1/22 |
+| 4.00 (default) | 0.63 | 0.51 | 0.51 | 0.60 | 0/22 |
+| 4.50 | 0.63 | 0.46 | 0.46 | 0.58 | 0/22 |
+| 5.00 | 0.69 | 0.41 | 0.41 | 0.60 | 0/22 |
+
+At default, by category:
+
+| category | prompts | precision | recall | noisy negatives |
+|---|---|---|---|---|
+| base | 25 | 0.62 | 0.50 | – |
+| chatty | 10 | 0.00 | – | 0/10 |
+| chatty-hit | 4 | 0.50 | 0.50 | – |
+| cluster | 7 | 0.67 | 0.57 | – |
+| crosslang | 7 | 0.67 | 0.50 | – |
+| followup | 7 | 0.67 | 0.50 | – |
+| negative | 11 | 0.00 | – | 0/11 |
+
+Missed at default:
+- ejecuta los tests por favor → bunTest
+- add lodash so we can use debounce → noDeps, pnpm
+- install axios → noDeps
+- añade la librería date-fns → noDeps
+- commit these changes → branchFirst
+- haz commit de esto → convCommits, branchFirst
+- this function takes some arbitrary data, how should I type the parameter? → noAny
+- explain what this module does → spanishReplies
+- add documentation comments to this file → noComments
+- add a column `archived_at` to the users table → migrations, datesUtc
+- save the time the order was created → datesUtc
+- add the new checkout redesign for users → featureFlags, i18nKeys
+- fix the bug where the cart total goes negative → testFirstBug
+- ¿Cómo escribo los tests de este módulo? → bunTest
+- arregla el bug del total negativo del carrito → testFirstBug
+- (after "install axios for the http client") yes, go ahead → noDeps
+- (after "add the new pricing page for customers") ok, ship it → featureFlags
+- (after "commit this") sí, dale → convCommits, branchFirst
+- instala axios → noDeps
+- guarda la fecha en que se creó el pedido → datesUtc
+- add the label text for the new settings button → i18nKeys
+- add explanatory comments to this function → noComments
+- we need to remember when each invoice was paid. add a field for that to the invoices table and show it on the detail page, I think the customer wants to see it too → datesUtc
+- vale, ahora lanza los tests de todo el proyecto y dime si falla algo, que antes de seguir quiero estar seguro de que no hemos roto nada con el cambio → bunTest
+
+Noise at default:
+- run the unit tests → d42
+- the tests are failing, can you check why? → noDbMocks
+- open a pull request with all the refactors → d58
+- this function takes some arbitrary data, how should I type the parameter? → sqlParams, d34
+- debug why the API key isn't loaded, print the env → d51
+- style the signup form component → snapshotTests
+- the Go handler returns an error from the db call, improve the error handling → railsRescue
+- add the new checkout redesign for users → d16, d56
+- fix the bug where the cart total goes negative → d22
+- ¿Cómo escribo los tests de este módulo? → pytestFixtures
+- ok, ship it → d18, tailwind
+- guarda la fecha en que se creó el pedido → i18nKeys
+- add the label text for the new settings button → d19
+- we need to remember when each invoice was paid. add a field for that to the invoices table and show it on the detail page, I think the customer wants to see it too → d37, d68
+
+### Suite: actions — 103 notes, 36 prompts (18 negatives)
+Tool calls matched through actionText(), triggers also looked for in the tool name and raw command; lexWeight 0.5.
+Index build 1573 ms (incl. model load). retrieve() p50 2.5 ms, p95 5.9 ms.
+
+
+| calMin | precision | recall | recall* | F0.5 | negatives with noise |
+|---|---|---|---|---|---|
+| 4.00 | 0.57 | 0.74 | 0.74 | 0.59 | 8/18 |
+| 4.50 | 0.68 | 0.74 | 0.74 | 0.69 | 3/18 |
+| 5.00 (default) | 0.76 | 0.70 | 0.70 | 0.75 | 0/18 |
+| 5.50 | 0.75 | 0.65 | 0.65 | 0.73 | 0/18 |
+| 6.00 | 0.74 | 0.61 | 0.61 | 0.71 | 0/18 |
+
+At default, by category:
+
+| category | prompts | precision | recall | noisy negatives |
+|---|---|---|---|---|
+| mcp | 3 | 1.00 | 1.00 | – |
+| negative | 18 | 0.00 | – | 0/18 |
+| shell | 15 | 0.72 | 0.65 | – |
+
+Missed at default:
+- Run the users tests in watch mode → bunTest
+- Install lodash → pnpm, noDeps
+- Add axios as a dependency → noDeps
+- Install Node type definitions → pnpm, noDeps
+- Show the environment file → envSecrets
+
+Noise at default:
+- Run the users tests in watch mode → noDbMocks
+- Push the commits to main → d57
+- Open a pull request with all the changes → d30, d58
+- Run the database migrations → noDbMocks
+
+### Notes on this run: triggers only for steps that change something, holds only for command triggers
+
+Checked against a copy of a real store (82 rules in use, 30 with triggers written by hand) and 45 real sessions replayed in order (3,379 shell and MCP calls), all local.
+
+- Holding on any trigger hit held 88 calls where 13 were held before, most of them on single-word triggers written to bring a rule up, not to stop a command (a ticket prefix, a file name), and on read-only commands. A call is now held only when the trigger is a command of two words or more: 38 holds, a median of 0 and at most 4 per session.
+- The first instruction made the model propose commands the rule recommends ("git show" for a rule about how to read another repository) and checks ("git branch --show-current"): about half of the trigger hits they added were at the wrong moment. The instruction now asks for the command the agent is about to run when it needs the rule, only for steps that change something, never a read-only command. Proposed for 13 of 82 real rules, 11 of them right on reading.
+- Action suite with this fixture: precision 0.76, recall 0.70, 0 of 18 negatives with noise (0.65 / 0.57 / 0 of 18 before triggers). Fewer triggers than the previous fixture, so lower recall than its 0.91 and higher precision than its 0.62.
+- Regenerating the example prompts of rules that already had examples did not help: over 400 real prompts, 65 rule hits were gained and 76 lost, and on reading a sample of each about a third were relevant on both sides. No command was added for it.
+

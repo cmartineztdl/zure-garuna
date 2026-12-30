@@ -1,4 +1,4 @@
-import { actionText, actionTriggerText, HOLD_NOTICE, holdsTool } from "./action";
+import { actionText, actionTriggerText, HOLD_NOTICE, holdsTool, isCommand } from "./action";
 import { type Config, loadConfig } from "./config";
 import { detectContext, scopesFor } from "./context";
 import { cosine, type Embedder, LocalEmbedder } from "./embed";
@@ -157,7 +157,7 @@ export class Garuna {
       { ...this.config.retrieval, calMin: this.config.actions.calMin, lexWeight: this.config.actions.lexWeight },
     );
     if (sid && items.length) recordGiven(this.store, sid, [...seen, ...items.map((r) => r.id)]);
-    const hold = block !== "" && (holdsTool(input.tool, this.config.actions.hold) || (this.config.actions.holdOnTrigger && items.some((r) => r.trigger !== undefined)));
+    const hold = block !== "" && (holdsTool(input.tool, this.config.actions.hold) || (this.config.actions.holdOnTrigger && items.some((r) => r.trigger !== undefined && isCommand(r.trigger))));
     return { block, hold, notice: hold ? `${HOLD_NOTICE}\n${block}` : "" };
   }
 

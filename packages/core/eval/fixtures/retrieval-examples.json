@@ -2,31 +2,14 @@
  "_generatedBy": "claude-cli:haiku",
  "_languages": [],
  "_triggers": {
-  "bunTest": [
-   "npx jest",
-   "npm test"
-  ],
-  "noDeps": [
-   "pnpm add",
-   "npm install"
-  ],
   "convCommits": [
    "git commit"
   ],
   "smallPrs": [
    "gh pr create"
   ],
-  "pnpm": [
-   "npm install",
-   "yarn add"
-  ],
-  "dockerLocalhost": [
-   "docker run",
-   "docker compose up"
-  ],
   "branchFirst": [
-   "git commit",
-   "git checkout -b"
+   "git commit"
   ],
   "d1": [
    "helm upgrade",
@@ -36,634 +19,628 @@
    "gh pr create"
   ],
   "d31": [
-   "npm publish",
-   "npm version"
+   "npm publish"
   ],
   "d56": [
-   "git checkout -b",
-   "git switch -c"
+   "git checkout -b"
   ],
   "d57": [
-   "gh pr merge",
-   "git merge"
+   "gh pr merge"
   ],
   "d58": [
    "gh pr create"
-  ],
-  "d62": [
-   "git commit"
   ]
  },
  "bunTest": [
-  "Add tests for the new date parser and make sure they pass.",
-  "Why is the cart total test failing after my last change?",
-  "Run the checkout specs and tell me which ones break.",
-  "Write a unit test for the retry helper in the utils folder."
+  "Run the test suite and tell me what fails",
+  "Check whether the new parser tests still pass after my change",
+  "Add a unit test for the date formatter helper and run it",
+  "The utils tests are failing, can you look into them?"
  ],
  "noDeps": [
-  "Use a date library to format the invoice dates in the report.",
-  "Parse the CSV upload with a proper library instead of splitting lines.",
-  "Add a markdown renderer so the help pages show formatted text.",
-  "Install a validation library for the signup form inputs."
+  "Parse this CSV file in the importer, we need a parser",
+  "Add date formatting for the invoices page, something robust",
+  "Implement markdown rendering in the comments section",
+  "Validate the webhook payload schema before saving it to the database"
  ],
  "railsRescue": [
-  "Add error handling to the payments controller so failed charges return a 402.",
-  "Wrap the webhook controller action so bad payloads don't crash the request.",
-  "Handle the database timeout in the orders controller gracefully.",
-  "Make the users controller return a clean message when a record is missing."
+  "Wrap the payment controller call so failed charges return a clean 422",
+  "Handle errors in the orders controller create action gracefully",
+  "Add a rescue in UsersController update for invalid records",
+  "Make the API return JSON when the invoice lookup blows up"
  ],
  "convCommits": [
-  "Save the login fix to git and push it.",
-  "Commit the changes from today's refactor of the billing module.",
-  "Record what we did in the repo and push it up.",
-  "Commit the new settings page and the tests that go with it."
+  "Commit the changes I made to the signup form",
+  "Save this work to git, I'm done for today",
+  "Make a commit for the dashboard chart changes",
+  "Commit the README update and the lint fixes"
  ],
  "smallPrs": [
-  "Open a pull request for the whole auth overhaul, all twelve files.",
-  "Send the entire sprint's work to review as one pull request.",
-  "Create a PR with the dashboard redesign and the API cleanup together.",
-  "Open a PR for everything on the feature branch so far."
+  "Open a pull request with everything from this week's work",
+  "Create a PR for the auth refactor and the billing fix",
+  "Push this branch and open a PR for review",
+  "Send the whole feature branch as one PR to main"
  ],
  "noAny": [
-  "Type the response payload from the API so the form can read it.",
-  "Fix the TypeScript errors in the event handler helper functions.",
-  "Add types for the config object that the loader returns.",
-  "Make the parseUserInput function accept any shape of input safely."
+  "Type the response parser function, it takes unknown JSON",
+  "Add types to the event handler helper in utils.ts",
+  "Write a TypeScript function that reads the config object",
+  "Fix the type errors in the API client wrapper"
  ],
  "spanishReplies": [
-  "¿Por qué falla el test de la función parseDate?",
-  "Revisa este componente y dime qué hace el hook useCart.",
-  "Explícame cómo funciona el middleware de autenticación del proyecto.",
-  "Refactoriza el servicio de pagos para que sea más legible."
+  "Explica por qué falla el build de producción",
+  "Revisa el módulo de pagos y dime qué falta",
+  "¿Cómo funciona el middleware de autenticación en este proyecto?",
+  "Resume los cambios pendientes en el repositorio"
  ],
  "noComments": [
-  "Add comments to explain the retry loop in the sync worker.",
-  "Document the reasoning behind the cache invalidation in this file.",
-  "Annotate the parser so the next person understands the edge cases.",
-  "Clean up this function and add comments where they help."
+  "Añade documentación a la función de cálculo de impuestos",
+  "Comenta el parser de fechas del módulo de importación",
+  "Documenta el helper que normaliza los nombres de usuario",
+  "Añade comentarios explicativos al servicio de notificaciones"
  ],
  "pnpm": [
-  "Install axios and zod in the frontend folder.",
-  "Add a charting package to the dashboard app and wire it up.",
-  "Set up the node modules for the new admin panel.",
-  "Bump the lodash dependency and reinstall everything."
+  "Install the date-fns package for the reports page",
+  "Add axios to the frontend and set up the client",
+  "Set up the project dependencies on my new laptop",
+  "Install the eslint plugin for React hooks"
  ],
  "migrations": [
-  "Add a phone number column to the users table.",
-  "Change the type of the price column in the orders migration.",
-  "Rename the status field in the invoices table schema.",
-  "Fix the foreign key in the migration from last month's release."
+  "Add a timezone column to the users table",
+  "Fix the wrong default in last month's orders migration",
+  "Rename the status column in the invoices table migration",
+  "Change the index in the 2025 payments migration file"
  ],
  "envSecrets": [
-  "Print the database URL and API key so I can check the config.",
-  "Log the full environment at startup so we can debug the deploy.",
-  "Show me the .env values the login service is reading.",
-  "Echo the access token the script uses so I can test it manually."
+  "Show me the environment config so I can debug the staging deploy",
+  "Print the API keys the worker loads at startup",
+  "Log the full request headers including the auth token",
+  "Dump all env vars so I can compare local and CI"
  ],
  "tailwind": [
-  "Make the sidebar component look nicer with a dark background.",
-  "Create a card component for the product listings with padding and shadows.",
-  "Style the navbar so it collapses on small screens.",
-  "Build a modal component for confirming deletes in the admin view."
+  "Style the new pricing card component for the landing page",
+  "Create a Button component with hover and focus states",
+  "Add styles to the sidebar React component, dark mode included",
+  "Make the modal component responsive on mobile screens"
  ],
  "pytestFixtures": [
-  "Write tests for the invoice module that share a database connection.",
-  "Add a test suite for the parser with a temporary file for each case.",
-  "Set up test data for the billing tests so every case starts clean.",
-  "Write Python tests for the report generator with a mock API client."
+  "Write tests for the invoice calculator module in Python",
+  "Add setup for the database tests in the payments app",
+  "Create unit tests for the CSV export function",
+  "Set up test data for the Flask user endpoints tests"
  ],
  "goErrors": [
-  "Handle the error from the S3 upload in the Go worker.",
-  "Return a useful error when the config file fails to parse in main.go.",
-  "Propagate the database error up from the repository layer.",
-  "Fix the error handling in the Go HTTP client's retry function."
+  "Return the error from the database query in the repo package",
+  "Handle the failed file read in the config loader in Go",
+  "Propagate errors from the HTTP client in the sync worker",
+  "Add error handling to the Go function that parses timestamps"
  ],
  "dockerLocalhost": [
-  "Start the Postgres and Redis containers for local development.",
-  "Expose the API container port so I can reach it from my laptop.",
-  "Set up docker compose so the database is reachable during tests.",
-  "Run the Redis container with its default port mapping."
+  "Add a Redis service to the docker-compose file for local dev",
+  "Expose the Postgres container port so I can connect from my laptop",
+  "Set up the nginx container in compose for the local frontend",
+  "Add a Mailhog container to docker compose for testing emails"
  ],
  "shortAnswers": [
-  "What does this regex match?",
-  "Why does this function return undefined sometimes?",
-  "Is the cache key collision possible in this code?",
-  "How do I list open ports on this machine?"
+  "Why does the cache miss on the second request?",
+  "Explain how the retry logic in the queue worker works",
+  "What does this regex in the validator actually match?",
+  "Look at the logs and tell me what caused the crash"
  ],
  "branchFirst": [
-  "Commit the new onboarding screen changes.",
-  "Make a commit with the fixes from the staging bug list.",
-  "Save the migration script work into the repo.",
-  "Commit the API changes we just finished testing."
+  "We are done with the export feature, commit it",
+  "Commit the hotfix to main so it ships today",
+  "Push my bug fix changes and wrap up for today",
+  "Commit the new report generator now"
  ],
  "datesUtc": [
-  "Show the order creation time on the dashboard.",
-  "Save the event timestamp when the webhook arrives.",
-  "Store the scheduled job time in the database.",
-  "Display the last sync time in the settings page."
+  "Add a created_at column to the events table",
+  "Show the event time on the schedule page",
+  "Store the appointment time when the user books a slot",
+  "Display last login times in the admin users table"
  ],
  "featureFlags": [
-  "Add a CSV export button to the reports page.",
-  "Build a new dark mode toggle for the settings screen.",
-  "Add a team invitation flow for admins.",
-  "Create a bulk edit option in the product list."
+  "Add a CSV export button on the reports page",
+  "Build a dark mode toggle for all users",
+  "Launch the redesigned onboarding flow on the signup page",
+  "Add a share link feature to the project dashboard"
  ],
  "apiVersioning": [
-  "Change the response of GET /users to include an email field.",
-  "Remove the old field from the orders endpoint response.",
-  "Rename the billing route so it matches the new naming scheme.",
-  "Update the public products API to return prices in cents."
+  "Add a new endpoint for listing customer invoices in the public API",
+  "Change the response shape of the orders endpoint for partners",
+  "Add a field to the public users REST endpoint",
+  "Create a public endpoint to fetch shipment tracking status"
  ],
  "i18nKeys": [
-  "Añade un mensaje de error cuando el formulario de registro esté incompleto.",
-  "Pon el título y el texto del botón de la pantalla de ajustes.",
-  "Crea una pantalla de confirmación que avise al usuario de que su pedido se envió.",
-  "Muestra un aviso cuando la descarga del informe falle en el panel de administración."
+  "Añade un botón para cerrar sesión en la pantalla de perfil.",
+  "Muestra un mensaje de error si el formulario de registro falla.",
+  "Cambia el título de la página de pagos y el texto del botón.",
+  "Crea un aviso que diga que el pedido ya se ha enviado."
  ],
  "sqlParams": [
-  "Add a search endpoint that filters products by the name the user typed.",
-  "Write a function that fetches a user's orders by their email address.",
-  "Let the admin delete comments by id from the moderation query.",
-  "Build a report query that filters invoices by the date range the user picks."
+  "Add a search endpoint that filters products by the name the user types.",
+  "Write a function that loads orders for a customer id from the request.",
+  "Fix the login query, it breaks when the username has an apostrophe.",
+  "Create a repository method to delete sessions by token from the body."
  ],
  "testFirstBug": [
-  "The export button crashes when the report is empty, please fix it.",
-  "Checkout double-charges customers when they click pay twice, fix this bug.",
-  "Dates show one day early in the timezone picker, find and fix the cause.",
-  "Sorting the table by price ignores discounts, can you fix that?"
+  "The checkout total is wrong when there is a discount; please fix it.",
+  "Users get a crash when they upload empty CSV files, fix it.",
+  "Fix the off-by-one in the pagination of the invoices list.",
+  "Null pointer when a user has no avatar; patch the profile component."
  ],
  "testFilesNextTo": [
-  "Add a helper that formats currency amounts for the invoice module.",
-  "Write unit tests for the date parsing utilities in the scheduler.",
-  "Create tests for the cart reducer we just refactored.",
-  "Add coverage for the retry-free HTTP client in the payments folder."
+  "Add tests for the date formatting helper in utils.",
+  "Write unit tests for the new cart reducer.",
+  "Create tests for the payment service module.",
+  "Add coverage for the email validator we just wrote."
  ],
  "noDbMocks": [
-  "Add integration tests for the orders repository create and update functions.",
-  "Write integration tests for the user signup flow against the database.",
-  "Test the inventory sync job end to end with real data.",
-  "Cover the billing repository queries with integration tests."
+  "Add integration tests for the order repository saving and loading.",
+  "Write integration tests for the user signup flow with the real data layer.",
+  "Set up integration tests for the inventory service API.",
+  "Cover the invoice repository with integration tests please."
  ],
  "snapshotTests": [
-  "Write tests for the LoginForm component that show validation errors.",
-  "Add tests for the product card, checking its title and price display.",
-  "Test the navigation sidebar so the links and menu items are correct.",
-  "Cover the checkout summary component with tests for its totals."
+  "Add a test for the Navbar component rendering the user menu.",
+  "Write tests for the pricing card component.",
+  "Test that the signup form component shows its validation messages.",
+  "Create a test for the sidebar component in our React app."
  ],
  "flakyRetries": [
-  "The checkout e2e test fails randomly in CI, get the pipeline green.",
-  "Our websocket test is flaky, make it pass reliably.",
-  "The upload integration test sometimes times out, fix it so CI stops failing.",
-  "Login spec fails one run in five, sort it out."
+  "The websocket test fails randomly in CI, make it pass.",
+  "Our e2e checkout test is flaky, get it green.",
+  "The timer spec sometimes fails, stabilize it.",
+  "Fix the flaky login test that times out now and then."
  ],
  "d0": [
-  "Create a Kubernetes deployment for the new worker service.",
-  "Write the manifest for the notifications pod in the staging cluster.",
-  "Add a Kubernetes deployment for the image resizer with two replicas.",
-  "Set up the sidecar container for the metrics agent in our cluster."
+  "Create a Kubernetes deployment for the notifications worker.",
+  "Write a deployment manifest for the new billing API.",
+  "Add a k8s deployment and service for the reports service.",
+  "Make a manifest for the image processing cronjob."
  ],
  "d1": [
-  "Install the nginx ingress Helm chart in the staging cluster.",
-  "Add the cert-manager chart to our cluster setup and deploy it.",
-  "Upgrade the redis chart in production to the newest version.",
-  "Deploy the monitoring stack using the Helm chart we use for dashboards."
+  "Deploy the monitoring chart to the staging cluster now.",
+  "Install the redis chart in the dev namespace.",
+  "Upgrade the ingress controller release in production.",
+  "Push the new app chart to the cluster, it's ready."
  ],
  "d2": [
-  "Add a new VPC and subnets for the staging environment in Terraform.",
-  "Set up an S3 bucket with encryption and lifecycle rules in Terraform.",
-  "Create the IAM roles and policies for the ingestion service.",
-  "Add a Terraform config for an RDS database in the data account."
+  "Add an S3 bucket and its IAM policy for the uploads service.",
+  "Provision a new RDS database for the analytics team.",
+  "Create a VPC and subnets for the staging environment.",
+  "Set up a Lambda with its role for the webhook handler."
  ],
  "d3": [
-  "Provision an SQS queue and a Lambda for the webhook processor.",
-  "Create an S3 bucket for the invoice exports in our AWS account.",
-  "Set up a DynamoDB table for session storage in eu-west-1.",
-  "Add an ECS service and load balancer for the new API."
+  "Create an S3 bucket for the invoices export.",
+  "Provision an SQS queue for the order events.",
+  "Add a DynamoDB table for session storage.",
+  "Set up a new ECS service for the reporting job."
  ],
  "d4": [
-  "Write the error type for our Rust storage library crate.",
-  "Add error handling to the parser module in the Rust config library.",
-  "Create an error enum for the network client crate we publish.",
-  "Make the Rust codec library return proper errors instead of strings."
+  "Add an error type for the parser library crate.",
+  "Write the error handling for our Rust config loader.",
+  "Make the CLI main function return errors nicely.",
+  "Create an error enum for the storage module in the crate."
  ],
  "d5": [
-  "Parse the port number from the env var in the Rust server.",
-  "Read the config file in the Rust CLI and handle a missing file.",
-  "Load the TLS certificate in the Rust proxy at startup.",
-  "Fix the Rust parser so malformed input doesn't panic."
+  "Read the port number from the env var in the Rust server.",
+  "Parse the config file in the Rust service and load it.",
+  "Fix the Rust function that reads the user file from disk.",
+  "Write a Rust helper that parses the timestamp string from input."
  ],
  "d6": [
-  "Create the SwiftUI view model for the profile screen.",
-  "Add a view model that loads the order history for the iOS app.",
-  "Write the view model for the settings screen with its async loading.",
-  "Build a Swift view model that fetches and publishes the product list."
+  "Create a view model for the Settings screen in SwiftUI.",
+  "Add a SwiftUI view model for the order history list.",
+  "Write the view model for the onboarding flow in iOS.",
+  "Make a Swift view model that loads the profile for the card view."
  ],
  "d7": [
-  "Add the request and response types for the payments endpoint in Kotlin.",
-  "Create the Kotlin models for the user profile API response.",
-  "Write the Kotlin types that map the inventory service JSON.",
-  "Define the DTOs for the order creation call in our Android app."
+  "Model the JSON payload from the payments API in Kotlin.",
+  "Create a Kotlin class for the user response from our backend.",
+  "Add the request body types for the orders endpoint in Kotlin.",
+  "Write Kotlin types for the notification payload we receive."
  ],
  "d8": [
-  "Add logging to the order service so we can trace each request.",
-  "Improve the API logs so we can follow a request across services.",
-  "Set up structured logging for the payments worker.",
-  "Make the gateway log output easier to search in Kibana."
+  "Add logging to the checkout handler so we can trace requests.",
+  "Replace the print statements in the API server with proper logs.",
+  "Set up request logging for the Go payments service.",
+  "Add log lines to the webhook endpoint to debug failures."
  ],
  "d9": [
-  "Add logging for when a user sends an invalid payload to the API.",
-  "Log an entry when the login endpoint gets a wrong password.",
-  "Record the failures when users submit expired coupon codes.",
-  "Add error logs for requests that come in with a missing auth token."
+  "Log the validation failures in the signup endpoint when the input is bad.",
+  "Add error logging for requests with an expired token.",
+  "Make the 404 handler log missing resources.",
+  "Log when a user sends a malformed JSON body to the API."
  ],
  "d10": [
-  "Expose metrics for queue depth and request latency to Prometheus.",
-  "Add Prometheus counters for the number of emails sent.",
-  "Export a metric for how long the image pipeline takes.",
-  "Add a Prometheus gauge showing the active websocket connections."
+  "Add a metric that counts processed jobs and their duration.",
+  "Expose a Prometheus counter for failed webhook deliveries.",
+  "Add metrics for the queue depth and cache hits.",
+  "Instrument the API latency with a histogram for Prometheus."
  ],
  "d11": [
-  "Create a PagerDuty alert for when the API error rate spikes.",
-  "Add a Prometheus alert for when the disk on the database fills up.",
-  "Set up an alert that fires when the payment queue backs up.",
-  "Write alert rules for the ingestion lag in our monitoring config."
+  "Create a Prometheus alert for high API error rate.",
+  "Add an alert rule when the queue backlog gets too large.",
+  "Write an alertmanager rule for disk usage above ninety percent.",
+  "Set up an alert for the payment service being down."
  ],
  "d12": [
-  "Add a GraphQL resolver that returns each order's line items.",
-  "Write the resolver for the user's posts field in the schema.",
-  "Implement the GraphQL query that lists comments for each article.",
-  "Add a resolver for team members so the members field works in the API."
+  "Add a GraphQL resolver that returns each order's customer.",
+  "Write the resolver for the posts field with their authors.",
+  "Implement the GraphQL field that loads comments for each article.",
+  "Add a resolver for the team members list in the schema."
  ],
  "d13": [
-  "Add a GraphQL query returning all orders for a customer with their ids.",
-  "Expose the numeric id of each product in the new GraphQL type.",
-  "Write a resolver that returns post records including their database primary key.",
-  "Add a mutation response type for invoices with the id field."
+  "Expose the user list in our GraphQL schema with pagination",
+  "Add an order details field to the GraphQL invoice type",
+  "Return the team object from the createTeam GraphQL mutation",
+  "Add a GraphQL query that lists invoices for the current account"
  ],
  "d14": [
-  "Add caching headers to the user profile endpoint so browsers reuse it.",
-  "The /api/me response is slow for repeat visits, add HTTP caching.",
-  "Set Cache-Control on the account settings endpoint for returning visitors.",
-  "Make the dashboard data endpoint cacheable in the browser and CDN."
+  "Add HTTP caching to the /api/profile endpoint",
+  "Set cache headers on the user settings endpoint",
+  "Speed up repeat loads of the account info route",
+  "Cache the current user's dashboard response in the browser"
  ],
  "d15": [
-  "Clear all cached session keys in Redis after a password reset.",
-  "Invalidate the product catalog cache in Redis when prices change.",
-  "Write a helper that flushes Redis entries for a tenant after an update.",
-  "Purge cached search results in Redis whenever the index is rebuilt."
+  "Clear cached session data in Redis after a password change",
+  "Invalidate our Redis cache when the pricing table updates",
+  "Flush cached product listings from Redis after the import finishes",
+  "Add cache busting for search results stored in Redis"
  ],
  "d16": [
-  "Fix the sidebar spacing so the Arabic version of the site looks right.",
-  "Update the card component styles so they work in right-to-left languages.",
-  "Change the margin on the navigation links, the Hebrew layout is off.",
-  "Adjust padding in the checkout form so it mirrors correctly for RTL users."
+  "Fix the sidebar spacing so the Arabic layout looks right",
+  "Add left and right margin to the navbar component styles",
+  "Make the card padding work on our right-to-left site",
+  "Adjust the form label margins in the checkout stylesheet"
  ],
  "d17": [
-  "Add a fade-in and slide animation to the hero section on load.",
-  "Create a spinning loader animation for the upload button.",
-  "Animate the modal opening with a scale transition and bounce.",
-  "Add parallax scrolling effect to the landing page header."
+  "Add a fade-in animation to the hero banner on page load",
+  "Make the loading spinner pulse while data is fetching",
+  "Add a slide transition when the settings modal opens",
+  "Animate the product cards entering the grid on scroll"
  ],
  "d18": [
-  "Add the team photos to the about page grid with a responsive layout.",
-  "Insert the product thumbnail images into the listing cards.",
-  "Render the banner image at the top of the blog post template.",
-  "Display the user avatars in the comments section of the article page."
+  "Add the product thumbnail image to the listing page",
+  "Put the company logo in the site header",
+  "Show the avatar images in the comments section",
+  "Add a hero photo above the pricing section"
  ],
  "d19": [
-  "Make the Save button in the settings form bright green with rounded corners.",
-  "Style the cancel button in the checkout modal with a red border.",
-  "Add a custom styled button for the newsletter signup form.",
-  "Create a button component for the footer subscribe action."
+  "Add a Save button to the settings form",
+  "Create a delete button for each row in the invoice table",
+  "Style the submit button on the login page",
+  "Add a cancel button to the new project dialog"
  ],
  "d20": [
-  "Add a new settings page route to the React app router.",
-  "The app bundle is huge, speed up the initial load of the routes.",
-  "Register the admin dashboard route in our React Router config.",
-  "Add a reports page at /reports to the router setup."
+  "Add a new billing page to the React router",
+  "Register the reports route in the app router",
+  "Add an admin dashboard route to our React app",
+  "Create a settings route and wire it into routes.tsx"
  ],
  "d21": [
-  "Add a component that fetches the list of invoices from the API.",
-  "Store the fetched user list in Redux and show it in the table.",
-  "Create a hook to load comments from the backend and keep them updated.",
-  "Save the server response for projects in the global store."
+  "Store the fetched orders list in a new Redux slice",
+  "Fetch notifications from the backend and show them in the header",
+  "Keep the team members loaded from the API in Redux",
+  "Add a Redux store for the products returned by the API"
  ],
  "d22": [
-  "Create a new Vue component for the product gallery with a carousel.",
-  "Add a Vue component that shows the user's notification list.",
-  "Build a form component in Vue for editing shipping addresses.",
-  "Make a Vue component for the pricing table with toggles."
+  "Create a new Vue component for the pricing table",
+  "Build a Vue dropdown component for the country picker",
+  "Add a Vue component that shows the user's activity feed",
+  "Write a Vue widget that displays the cart total"
  ],
  "d23": [
-  "Create an Angular component for the order history table.",
-  "Add a new Angular component for the login form with validation.",
-  "Generate a component in our Angular app for the billing summary.",
-  "Build an Angular component that shows the team member cards."
+  "Create an Angular component for the invoice list",
+  "Add a new Angular component for the login form",
+  "Generate an Angular component to show payment history",
+  "Build an Angular component for the dashboard tooltips"
  ],
  "d24": [
-  "Refactor this loop in utils.js to clean up the variable declarations.",
-  "Clean up the old counter code in the checkout script.",
-  "Fix the scope bug in the payment helper variables.",
-  "Rewrite the parsing function in the importer module to tidy it up."
+  "Write a helper that totals the cart items",
+  "Clean up the variables in the date formatting function",
+  "Update the config loader to read environment settings",
+  "Write a function that parses the CSV upload rows"
  ],
  "d25": [
-  "Add a flag in the form component that tracks whether the user submitted.",
-  "Add a loading state flag to the dashboard page component.",
-  "Introduce a boolean for whether the subscription is active in the billing module.",
-  "Create a variable for the feature toggle in the settings service."
+  "Add a flag that shows whether the user is logged in",
+  "Add a variable tracking whether the upload finished",
+  "Create a boolean for whether the trial has expired",
+  "Add a check for whether the account is verified in the form"
  ],
  "d26": [
-  "Refactor the 120-line processOrder function in orders.ts for readability.",
-  "Review the reconcileLedger function in finance.py and improve its structure.",
-  "Add the new tax calculation logic into the existing calculateTotal function.",
-  "Add discount handling to the checkout function in cart.js."
+  "Write the full checkout handler with validation, tax and payment",
+  "Add export logic for all report formats to the reports module",
+  "Implement the whole import pipeline for CSV and Excel files",
+  "Write the sync function that handles retries, logging and conflicts"
  ],
  "d27": [
-  "Simplify the validation logic in the signup handler, it has deep nesting.",
-  "The permission check in authorize.ts is hard to read, tidy it up.",
-  "Rewrite the error handling in the upload service to be easier to follow.",
-  "Clean up the nested conditionals in the shipping cost calculator."
+  "Add permission checks to the delete project function",
+  "Validate the signup form input before saving the user",
+  "Handle missing data in the invoice rendering function",
+  "Add null checks in the order processing handler"
  ],
  "d28": [
-  "Share the logging behaviour between the three service classes.",
-  "Make the Dog and Cat classes reuse the common feeding and sleep logic.",
-  "Add retry behaviour to the API client subclasses without duplicating code.",
-  "Reuse the pagination logic across the report and invoice repository classes."
+  "Make the admin user class share behaviour with regular users",
+  "Add shared logging behaviour to our service classes",
+  "Reuse the pagination logic across the list view classes",
+  "Create a base class for all our form widgets"
  ],
  "d29": [
-  "We're switching from REST to GraphQL for the whole public API, document it.",
-  "Move our primary database from MySQL to PostgreSQL, write it up for the team.",
-  "Decide on the monorepo layout and record the reasoning for the team.",
-  "Choose between Kafka and RabbitMQ for event streaming and note why."
+  "Decide how we'll split the monolith into microservices",
+  "Choose a database for the new analytics store",
+  "Switch the whole app from REST to GraphQL",
+  "Pick a message broker for the order events pipeline"
  ],
  "d30": [
-  "Open a pull request for the new CSV export feature we just finished.",
-  "Create a PR for the auth refactor branch against main.",
-  "Push the billing fix branch and open a pull request for review.",
-  "Submit the search performance changes as a pull request."
+  "Open a pull request for the new export feature",
+  "Push the branch and open a PR for the billing fix",
+  "Create a PR for the authentication refactor",
+  "We're done with the dashboard change, open the pull request"
  ],
  "d31": [
-  "Publish the ui-components package to npm, it's ready.",
-  "Release the new version of the parser library to the registry.",
-  "Ship the utils package we updated to npm today.",
-  "Push the core SDK package out to the package registry."
+  "Publish the new version of the utils library to npm",
+  "Release the design tokens package to the registry",
+  "Ship the SDK package so customers get the latest changes",
+  "Push the ui-kit package out to npm now"
  ],
  "d32": [
-  "Set up the GitHub Actions workflow to run lint on every pull request.",
-  "Add a lint step to our CI pipeline for the frontend repo.",
-  "Configure the Jenkins pipeline to check code style before merging.",
-  "Update the CI config so pull requests get linted automatically."
+  "Set up the GitHub Actions workflow to run lint on every push",
+  "Add a lint step to the CI pipeline config",
+  "Fix the CI pipeline so lint runs before tests",
+  "Add ESLint to the build workflow for pull requests"
  ],
  "d33": [
-  "Clean up the formatting in utils/parsers.py before I review it.",
-  "Tidy up the Python files in the scripts folder for the release.",
-  "Why does CI complain about formatting in models.py?",
-  "Make the Python code in this package consistent with our style."
+  "Tidy up the formatting of my Python scripts in the data folder.",
+  "Reformat app/models.py so the diff stays clean before review.",
+  "Format the new Python files in src/ before I open the pull request.",
+  "Clean up the layout of utils/parse.py so it reads consistently."
  ],
  "d34": [
-  "Add a helper function to convert timestamps in the reporting module.",
-  "Write a public function that validates invoice line items.",
-  "Expose a method on the client class to fetch account balances.",
-  "Create a new utility to parse CSV uploads for the importer."
+  "Add a public function to billing.py that computes prorated charges.",
+  "Write a helper in api_client.py that retries failed HTTP requests.",
+  "Expose a function that loads YAML config for the other modules.",
+  "Create a public utility that normalizes phone numbers for signup forms."
  ],
  "d35": [
-  "Update the file loader to find config files next to the script.",
-  "Write code that builds the path to the cache directory.",
-  "Refactor the backup script to join paths and check if files exist.",
-  "Fix the logs folder lookup in the deployment helper module."
+  "Write a script that walks the logs directory and deletes files older than 30 days.",
+  "Update the build script to find every CSV file under data/.",
+  "Add a helper that builds the output path for each generated report.",
+  "Make the import script locate config files relative to its own location."
  ],
  "d36": [
-  "Store the user settings we load from the API in a structure.",
-  "Pass the order details around between functions in the checkout module.",
-  "Model the shipment record returned by the carrier integration.",
-  "Hold the parsed invoice fields together while we process them."
+  "Write a function that returns the customer's name, email and plan together.",
+  "Refactor parse_order so it returns order details instead of a plain dict.",
+  "Model the shipment details passed between the worker and the API.",
+  "Change the settings loader to hand back a structured object, not raw keys."
  ],
  "d37": [
-  "Mark all overdue invoices as sent in the billing command.",
-  "Update the status field on every order in the nightly job.",
-  "Set a flag on each subscriber record after the migration runs.",
-  "Loop through the users and recalculate their points balance."
+  "Mark all overdue invoices as sent after the nightly billing run.",
+  "Set each order in the queue to shipped with a status update loop.",
+  "Loop through the customers and recalculate their tier from spending.",
+  "Update the price on every product in the category one by one."
  ],
  "d38": [
-  "Send the welcome email asynchronously after signup completes.",
-  "Move the PDF generation into a background job for reports.",
-  "Queue the webhook delivery so requests don't block.",
-  "Run the image resizing step outside the web request."
+  "Add a background job that emails the weekly report to each subscriber.",
+  "Move the PDF generation into a worker so the web request returns fast.",
+  "Create an async task that syncs inventory from the vendor API hourly.",
+  "Set up a job that retries failed webhook deliveries in the background."
  ],
  "d39": [
-  "Add the checkout flow that creates an order and charges the card.",
-  "Make the signup form create a user, profile and subscription together.",
-  "Implement transfer of funds between two accounts in the controller.",
-  "Handle cancelling a booking that updates inventory and refunds payment."
+  "Write the checkout flow that creates an order, charges the card and updates stock.",
+  "Add code that transfers credits between two accounts and logs the event.",
+  "Implement signup so it creates the user, their team and a default project together.",
+  "Build the endpoint that cancels a subscription, refunds it and notifies the owner."
  ],
  "d40": [
-  "List every event in the logs table and export them to CSV.",
-  "Backfill the new column across all 40 million listings.",
-  "Write a script that recalculates scores for every user record.",
-  "Iterate over the orders table to send reminder emails."
+  "Write a rake task that backfills slugs for all two million articles.",
+  "Export every row of the events table to a CSV file.",
+  "Iterate over all users to recalculate their monthly usage totals.",
+  "Add a migration script that touches every record in the orders table."
  ],
  "d41": [
-  "Write a function that fetches the user profile from the database.",
-  "Add a repository method that queries orders by customer ID.",
-  "Create a handler that calls the payments API with a timeout.",
-  "Refactor the cache layer to accept a lookup key and load values."
+  "Write a Go function that fetches a user from Postgres by ID.",
+  "Add a Go client method that posts the webhook payload to the partner.",
+  "Create a function in the storage package that reads objects from S3.",
+  "Implement a Go service method that looks up invoices for an account."
  ],
  "d42": [
-  "Write unit tests for the date parsing helper in the timeutil package.",
-  "Add tests covering the discount calculation rules.",
-  "Test the URL validator for edge cases like empty strings.",
-  "Cover the retry logic in the HTTP client with unit tests."
+  "Write unit tests for the Go ParseDuration helper in utils.",
+  "Add tests for the Go tax calculation function covering edge cases.",
+  "Cover the Go slug generator with tests for unicode and empty input.",
+  "Create unit tests for our Go rate limiter's token bucket logic."
  ],
  "d43": [
-  "Start a background worker that polls the queue every second.",
-  "Spin up a goroutine that refreshes the config cache periodically.",
-  "Add a ticker that flushes metrics to the server in the background.",
-  "Launch a watcher that reloads the certificate files on change."
+  "Start a goroutine that polls the queue and processes jobs in the background.",
+  "Spawn a Go worker that refreshes the cache every minute.",
+  "Add a background loop in Go that streams metrics to the collector.",
+  "Launch a goroutine that watches the config file for changes."
  ],
  "d44": [
-  "Handle the case where the parser gets malformed input in the GenServer.",
-  "Wrap the database call in try/rescue so the worker keeps running.",
-  "Add error handling so the websocket handler never crashes.",
-  "Catch the exception from the payment process and log it."
+  "Add error handling to the GenServer that talks to the payment gateway.",
+  "Wrap the Elixir HTTP call in a try/rescue so the app never crashes.",
+  "Write a process that consumes RabbitMQ messages and handles failures.",
+  "Make the Elixir cache worker recover itself if a lookup raises an error."
  ],
  "d45": [
-  "Create the migration for the new orders table with a primary key.",
-  "Add an id column to the events table for the new analytics feature.",
-  "Design the schema for a new comments table.",
-  "Generate a model for the invoices table with a unique identifier."
+  "Add a new orders table with an id primary key in the migration.",
+  "Create a Postgres migration for a new comments table.",
+  "Generate a model for sessions with a primary key and created_at.",
+  "Set up a new events table with UUID primary keys for ingestion."
  ],
  "d46": [
-  "Add a migration for the comments table with its author and post references.",
-  "Create the schema for shipments that references orders and warehouses.",
-  "Add a team_id foreign key to the projects table.",
-  "Write a migration linking invoices to customers and payment methods."
+  "Write a migration adding a team_id reference to the projects table.",
+  "Add belongs_to :author to the posts model and run the migration.",
+  "Create a join table linking products to categories.",
+  "Add a reporter_id column to the incidents table with a foreign key."
  ],
  "d47": [
-  "Add a delete account feature that removes the user's data.",
-  "Implement removing a customer's records when they request deletion.",
-  "Let users delete their uploaded files from the dashboard.",
-  "Write the endpoint to delete a user's posts and comments."
+  "Add an endpoint that deletes a user account and their profile.",
+  "Implement account deletion for users who ask to leave the platform.",
+  "Let admins remove customer records from the dashboard.",
+  "Write the code that handles a GDPR erasure request for a user."
  ],
  "d48": [
-  "Add a column to store users' phone numbers and national IDs.",
-  "Save patient date of birth and address in the new table.",
-  "Store customers' bank account numbers for payouts.",
-  "Add an email and home address field to the profile model."
+  "Add phone_number and home_address columns to the customers table.",
+  "Store the user's date of birth and national ID in the profile table.",
+  "Save passport numbers submitted in the onboarding form.",
+  "Create a model for patient records with names, addresses and emails."
  ],
  "d49": [
-  "Set up the API token table and generate a token for each integration.",
-  "Add a new access key for the partner integration.",
-  "Create a service token for the deploy bot with no expiry.",
-  "Write a script that creates API keys for new customers."
+  "Create a service that issues API tokens for our partner integrations.",
+  "Add an endpoint that generates personal access tokens for users.",
+  "Set up a long-lived token for the CI deployment bot.",
+  "Write the token storage logic for our public API keys."
  ],
  "d50": [
-  "Add a login command to the CLI that authenticates the user.",
-  "Implement sign-in for our command-line tool using the browser.",
-  "Make the terminal client log in users without typing passwords.",
-  "Build the auth step for the new hosted CLI."
+  "Add a login command to our Go CLI that authenticates users.",
+  "Implement a login flow so developers can sign in from the terminal.",
+  "Write the authentication code for our command-line client.",
+  "Build a CLI sign-in that opens the browser and stores the session."
  ],
  "d51": [
-  "Add a search endpoint that anyone can call without signing in.",
-  "Expose a public geocoding API for partners.",
-  "Create a webhook receiver endpoint callable from the internet.",
-  "Add a public read-only endpoint for product catalogue data."
+  "Expose a public search endpoint so partners can query listings.",
+  "Add a public webhook receiver route that anyone can POST to.",
+  "Open the /v1/quotes endpoint to unauthenticated customers.",
+  "Create a public API route for fetching product availability."
  ],
  "d52": [
   "Make the API return proper error responses when validation fails.",
-  "Standardise the error body our REST endpoints send back.",
-  "Update the orders endpoint so failures give clear error messages.",
-  "Fix the 500 errors the invoices API returns to clients."
+  "Improve the error JSON the orders endpoint sends on 404 and 500.",
+  "Standardize the error body across all our REST endpoints.",
+  "Update the payments API so failed requests return consistent error details."
  ],
  "d53": [
-  "Our orders list endpoint is slow with many rows, fix it for the dashboard.",
-  "Return the next page of customer transactions from the list API.",
-  "Build a GET endpoint listing all invoices for the mobile app.",
-  "Add a users listing route that scales when the table grows large."
+  "Add an endpoint that lists all invoices for a customer account.",
+  "Show every order in the admin panel, loading more as I scroll.",
+  "Expose our products through the public REST API for partners.",
+  "Write an API route that returns the audit log for a workspace."
  ],
  "d54": [
-  "Add a handler that receives payment status events from our provider.",
-  "Create an endpoint to accept shipping updates from the logistics partner.",
-  "Wire up an incoming GitHub notification to trigger the deploy job.",
-  "Set up a route that receives subscription callbacks from the billing service."
+  "Add a route that receives payment notifications from our provider.",
+  "Set up an endpoint where GitHub can send push events to our service.",
+  "Handle incoming shipment status updates from the logistics partner.",
+  "Create a receiver for Stripe events that updates subscription status."
  ],
  "d55": [
-  "Write a nightly job that sends invoice reminder emails to customers.",
-  "Add a queue worker that charges subscriptions each billing cycle.",
-  "Create a background task importing CSV uploads into the database.",
-  "Implement a worker that syncs inventory from the warehouse API."
+  "Write a worker that sends the nightly billing emails to customers.",
+  "Create a job that imports the daily sales CSV into the warehouse table.",
+  "Add a background task that syncs inventory with the supplier API.",
+  "Build a queued job that generates monthly PDF statements for accounts."
  ],
  "d56": [
-  "Start the new login page work and set up a branch for it.",
-  "Create a branch for the CSV export bugfix and switch to it.",
-  "Begin a branch for adding dark mode to the settings screen.",
-  "Make a new branch for refactoring the payments module."
+  "I'm starting work on the search filter bug, set up the workspace for it.",
+  "Begin the checkout redesign in a fresh area before we change any code.",
+  "Set up a new place for my changes to the notifications settings page.",
+  "Create a workspace for the dashboard chart fix and switch to it."
  ],
  "d57": [
-  "Merge my PR into main, it's approved and ready to ship.",
-  "Land the checkout pull request on main now.",
-  "Merge the open search feature PR and clean up the branch.",
-  "Ship the billing fix to main through the pull request."
+  "This PR is approved, go ahead and merge it into main.",
+  "Land the payments refactor on main now that CI is green.",
+  "Merge my open pull request and delete the source work area afterwards.",
+  "Ship the login fix: merge it into main and close the ticket."
  ],
  "d58": [
-  "Open a pull request for the auth changes I just pushed.",
-  "Create a PR for the inventory sync work so people can look at it.",
-  "Make a pull request for the reporting dashboard changes.",
-  "Open a PR titled Fix tax rounding, I want it reviewed."
+  "Open a pull request for the payments refactor so we can ship it.",
+  "Create a PR with my invoice export changes against main.",
+  "Publish my database migration changes as a pull request for review.",
+  "Make a pull request for the new search endpoint, I'm done coding."
  ],
  "d59": [
-  "Create a Dockerfile for the Python API service.",
-  "Containerize the worker app so it's ready for production.",
-  "Write a Dockerfile for the Node frontend build.",
-  "Update the Dockerfile to make the production image smaller."
+  "Create a Dockerfile for our Node API service.",
+  "Containerize the Python worker so it can run in our cluster.",
+  "Write a Dockerfile for the React frontend build and static server.",
+  "Dockerize the Go reporting service with a production-ready image."
  ],
  "d60": [
-  "Update the Dockerfile base image for the Go service.",
-  "Set the FROM line for the frontend container build.",
-  "Choose a base image for the new Python worker container.",
-  "Bump the Python version in our Dockerfile to 3.13."
+  "Write a Dockerfile for the Python worker using python:3.12 as base.",
+  "Update the base image in our API Dockerfile to the latest Node version.",
+  "Choose the image to build the Go service from and write the Dockerfile.",
+  "Fix the Dockerfile for the analytics service, it uses an old Alpine tag."
  ],
  "d61": [
-  "Set up CI to check our libraries for known security issues.",
-  "Add a scheduled dependency audit to our GitHub workflow.",
-  "Check the project packages for vulnerabilities and add a report job.",
-  "Configure the pipeline to flag vulnerable npm packages."
+  "Set up the CI pipeline to check our packages for known vulnerabilities.",
+  "Add a job to our build that audits npm and pip dependencies for security issues.",
+  "Configure our repository to report outdated libraries with security advisories.",
+  "Make CI flag any dependency with a published CVE before we deploy."
  ],
  "d62": [
-  "Add the database password to the project config so the app connects.",
-  "Put the Stripe API key in .env and commit the changes.",
-  "Save our AWS credentials in the config file and push them.",
-  "Commit the local environment file with the API tokens for teammates."
+  "Add the Stripe API key so the payments service can read it.",
+  "Put the database password in the config so the app connects locally.",
+  "Save our AWS access keys in the project env file for the deploy script.",
+  "Add the OAuth client secret to the .env file so login works."
  ],
  "d63": [
-  "Fix the onboarding screen layout on the iOS app.",
-  "Make the settings labels in the Android app easier to read.",
-  "Adjust the text sizes on the profile screen of the mobile app.",
-  "Update the product card layout in the Flutter app."
+  "Build the settings screen for the iOS app with the new layout.",
+  "Fix the text cutoff on the Android onboarding cards.",
+  "Make the profile page of the mobile app look right on all phones.",
+  "Update the typography of the iOS feed so the labels fit the layout."
  ],
  "d64": [
-  "Load the user's photos from the API when the app opens.",
-  "Fetch the cart data from the server on the Android screen.",
-  "Add a sync call to the backend when the user taps save.",
-  "Make the iOS app download the feed when the tab appears."
+  "Fetch the user's profile when the Android home screen opens.",
+  "Load the order history from the API when the iOS app launches.",
+  "Add a call to the sync endpoint in the mobile settings screen.",
+  "Download the product catalog as soon as the Flutter app starts."
  ],
  "d65": [
-  "Add a created_at field to the orders API response.",
-  "Return the event timestamps in the reports endpoint payload.",
-  "Include the delivery date in the shipment API JSON.",
-  "Format the booking dates in the export payload for the partner."
+  "Add a field to the orders API showing when each order was placed.",
+  "Return the subscription renewal date in the customer endpoint response.",
+  "Include the event timestamps in the webhook payload for our partners.",
+  "Add the shipping deadline to the logistics API response body."
  ],
  "d66": [
-  "Add a price column to the orders table.",
-  "Create a model for storing product prices in the database.",
-  "Add a total field to the invoice schema.",
-  "Store the subscription amount for each customer in the database."
+  "Add a price column to the cart table for the checkout feature.",
+  "Store the subscription fee in the plans table for the billing module.",
+  "Create a database field for the refund amount on payments.",
+  "Add the order total to the invoices model and migration."
  ],
  "d67": [
-  "Write a Python function that computes the invoice total with tax.",
-  "Add a Python helper to convert currency amounts for reports.",
-  "Implement discount calculation in the Python billing module.",
-  "Fix the rounding error in the Python payroll calculation function."
+  "Write a Python function that computes the tax on an invoice line.",
+  "Add a Python helper that sums the line items of a cart total.",
+  "Calculate the discount on each order in our pricing script.",
+  "Build a Python report that totals revenue per region for finance."
  ],
  "d68": [
-  "Show the order total on the checkout page for each customer.",
-  "Display prices in the email receipt template.",
-  "Render the subscription price on the pricing page.",
-  "Format the cart total in the React component."
+  "Show the total on the receipt page in the checkout screen.",
+  "Display the subscription price on the plans page for each country.",
+  "Render the invoice amount in the customer portal emails.",
+  "Add the order subtotal to the cart summary component."
  ],
  "d69": [
-  "Añade un mensaje de error cuando falla el pago con tarjeta.",
-  "Crea la validación del formulario de registro con avisos claros.",
-  "Muestra un aviso cuando el usuario no tiene conexión a internet.",
-  "Implementa el error que aparece al subir un archivo demasiado grande."
+  "Añade un mensaje de error cuando el pago con tarjeta falla.",
+  "Muestra un aviso si el usuario intenta registrar un correo ya usado.",
+  "Crea el texto que aparece cuando la subida de archivo no funciona.",
+  "Escribe la pantalla de error para cuando el servidor no responde."
  ],
  "d70": [
-  "Añade una función que calcula el descuento del carrito.",
-  "Crea una clase para gestionar las notificaciones de los usuarios.",
-  "Refactoriza el módulo de facturación para separar los impuestos.",
-  "Implementa el servicio que sincroniza los pedidos con el almacén."
+  "Refactoriza el módulo de facturación y documenta cada función.",
+  "Añade comentarios en español al servicio de pedidos y renombra las variables.",
+  "Crea una clase para gestionar los descuentos con comentarios explicativos.",
+  "Revisa el código del inventario y comenta los métodos principales en español."
  ],
  "d71": [
-  "Añade el endpoint para exportar facturas en CSV.",
-  "Crea una ruta para actualizar la dirección de envío del cliente.",
-  "Implementa la API que devuelve el estado de los pedidos.",
-  "Añade un endpoint para cancelar suscripciones desde el panel."
+  "Implementa el endpoint para cancelar suscripciones de clientes.",
+  "Crea una ruta nueva que devuelva el historial de pagos de un usuario.",
+  "Añade el endpoint de exportación de facturas para el panel de administración.",
+  "Programa la API para actualizar los datos de envío de un pedido."
  ],
  "d72": [
-  "Crea un cron que limpia los archivos temporales cada noche.",
-  "Programa una tarea que envía el resumen semanal de ventas.",
-  "Añade un job que recalcula los saldos cada hora.",
-  "Haz una tarea programada que archiva los pedidos antiguos."
+  "Crea el cron que limpia las sesiones caducadas cada noche.",
+  "Programa un proceso que archiva los pedidos antiguos los domingos.",
+  "Escribe la tarea que recalcula los saldos de los clientes cada hora.",
+  "Añade el trabajo periódico que envía recordatorios de pago a diario."
  ],
  "d73": [
-  "La API de listados tarda muchísimo, optimízala ya.",
-  "Esta función de cálculo de precios va lenta, hazla más rápida.",
-  "La carga de la página de inicio está lentísima, ¿qué le pasa?",
-  "Acelera el procesamiento del CSV de importación, se queda colgado."
+  "La carga de la página de inventario tarda demasiado, haz que vaya más rápido.",
+  "El script de importación de clientes se queda colgado, optimízalo por favor.",
+  "Las consultas del listado de pedidos son lentas, mejora su rendimiento.",
+  "Hay que acelerar el renderizado de la tabla de facturas en el dashboard."
  ],
  "d74": [
-  "Añade el cálculo de descuentos a la lógica de pedidos.",
-  "Crea una función que valide el saldo de la cuenta del cliente.",
-  "Escribe la lógica que calcula el IVA de cada factura.",
-  "Refactoriza el módulo de reservas para la capa de dominio."
+  "Añade al módulo de pedidos el cálculo del descuento por volumen.",
+  "Crea la lógica que valida si una factura está vencida en el dominio.",
+  "Implementa en la capa de dominio el cálculo del precio final con impuestos.",
+  "Escribe una función que determine si un envío es elegible para envío gratis."
  ]
 }
