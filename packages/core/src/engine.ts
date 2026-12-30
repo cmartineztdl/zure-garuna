@@ -1,29 +1,18 @@
 import { actionText, actionTriggerText, HOLD_NOTICE, holdsTool, isCommand } from "./action";
 import { type Config, loadConfig } from "./config";
 import { detectContext, scopesFor } from "./context";
-import { cosine, type Embedder, LocalEmbedder } from "./embed";
+import { type Embedder, LocalEmbedder } from "./embed";
 import { createLLM, fixedLanguage, type LLM } from "./extract";
 import { type MatchParts, NoteIndex } from "./index-db";
-import { activate, addExamples, addTranslations, type LearnInput, type LearnResult, learn } from "./learn";
-import { ALWAYS_TAG, isExpired, REJECT_REASONS, type RejectReason, type Status } from "./note";
+import { addExamples, addTranslations, type LearnInput, type LearnResult, learn } from "./learn";
+import { ALWAYS_TAG, isExpired, type Status } from "./note";
 import { isDenied } from "./privacy";
+import * as related from "./related";
 import { countWords, explain, formatBlock, inject, type Scored, triggerHit } from "./retrieve";
+import * as review from "./review";
 import { forgetGiven, givenTo, pruneGiven, recordGiven } from "./sessions";
 import { Store, type StoredNote } from "./store";
-import { clearSuggestions, proposeCombined, type TidyResult, type Translation, tidy, translateNotes } from "./tidy";
-
-/** Rule texts this close say nearly the same thing (unrelated rules sit around 0.88 with this model). */
-export const RELATED = 0.92;
-
-export interface NoteEdit {
-  body?: string;
-  scope?: string;
-  tags?: string[];
-  when?: string;
-  examples?: string[];
-  not?: string[];
-  triggers?: string[];
-}
+import { proposeCombined, type TidyResult, type Translation, tidy, translateNotes } from "./tidy";
 
 export interface InjectInput {
   prompt: string;
@@ -301,111 +290,24 @@ export class Garuna {
   }
 
   /** inbox → active, applying any supersede the note proposed. */
-  async approve(id: string): Promise<StoredNote> {
-    activate(this.store, id);
-    await this.index.sync();
-    return this.store.get(id)!;
+  approve(id: string): Promise<StoredNote> {
+    return this.synced(() => review.approve(this.store, id));
   }
 
-  async approveTogether(ids: string[]): Promise<StoredNote[]> {
-    const notes = [...new Set(ids)].map((id) => this.store.get(id) ?? fail(`note not found: ${id}`));
-    if (notes.some((n) => n.meta.status !== "inbox")) throw new Error("only lessons waiting in the inbox can be approved");
-    for (const n of notes)
-      activate(
-        this.store,
-        n.meta.id,
-        undefined,
-        notes.map((x) => x.meta.id),
-      );
-    await this.index.sync();
-    return notes.map((n) => this.store.get(n.meta.id)!);
+  approveTogether(ids: string[]): Promise<StoredNote[]> {
+    return this.synced(() => review.approveTogether(this.store, ids));
   }
 
-  /**
-   * Turns a lesson down for good. `reason` says why (REJECT_REASONS): it is kept on the note and
-   * shown to the extractor, so the same kind of lesson stops being proposed.
-   */
-  async reject(id: string, reason?: string): Promise<StoredNote> {
-    if (reason !== undefined && !(REJECT_REASONS as readonly string[]).includes(reason))
-      throw new Error(`unknown reason "${reason}": use ${REJECT_REASONS.join(", ")}`);
-    if (!this.store.get(id)) throw new Error(`note not found: ${id}`);
-    if (reason) this.store.update(id, (d) => void (d.meta.rejected_reason = reason as RejectReason));
-    const n = this.store.setStatus(id, "rejected", reason ? { why: reason } : {});
-    await this.index.sync();
-    return n;
+  reject(id: string, reason?: string): Promise<StoredNote> {
+    return this.synced(() => review.reject(this.store, id, reason));
   }
 
-  /**
-   * Changes a note by hand: its text, where it applies, its tags, and what it is matched with.
-   * An empty `when`, or an empty list, removes that field. Logged with the fields that changed,
-   * so an edit made before approving counts as a correction of the proposal.
-   */
-  async edit(id: string, change: NoteEdit, via = "manual"): Promise<StoredNote> {
-    const cur = this.store.get(id);
-    if (!cur) throw new Error(`note not found: ${id}`);
-    const list = (xs: string[]) => [...new Set(xs.map((x) => String(x).trim()).filter(Boolean))].slice(0, 12);
-    const changed: string[] = [];
-    this.store.update(id, (n) => {
-      const set = <K extends "scope" | "tags" | "when" | "examples" | "not" | "triggers">(k: K, v: unknown) => {
-        if (JSON.stringify(n.meta[k] ?? null) === JSON.stringify(v ?? null)) return;
-        if (v === undefined) delete n.meta[k];
-        else (n.meta as Record<string, unknown>)[k] = v;
-        changed.push(k);
-      };
-      if (typeof change.body === "string" && change.body.trim() && change.body.trim() !== n.body) {
-        n.body = change.body.trim();
-        delete n.meta.translations;
-        changed.push("body");
-      }
-      if (typeof change.scope === "string") set("scope", change.scope);
-      if (change.tags)
-        set(
-          "tags",
-          list(change.tags).map((t) => t.toLowerCase()),
-        );
-      if (typeof change.when === "string") set("when", change.when.trim().slice(0, 300) || undefined);
-      for (const k of ["examples", "not", "triggers"] as const)
-        if (change[k]) set(k, list(change[k]!).length ? list(change[k]!) : undefined);
-    });
-    if (changed.length) this.store.log({ type: "edited", id, via, changed, ...(cur.meta.status === "inbox" ? { inbox: true } : {}) });
-    await this.index.sync();
-    return this.store.get(id)!;
+  edit(id: string, change: review.NoteEdit, via?: string): Promise<StoredNote> {
+    return this.synced(() => review.edit(this.store, id, change, via));
   }
 
-  /**
-   * What each lesson waiting in the inbox sits next to, so the inbox can be read by topic: the
-   * rules in use that say nearly the same, the other waiting lessons about it, and the closest
-   * lesson that was turned down, with why. Closeness is of rule text, as for duplicates.
-   */
-  async inboxContext(near = RELATED): Promise<
-    Record<
-      string,
-      {
-        active: { id: string; score: number }[];
-        inbox: { id: string; score: number }[];
-        rejected?: { id: string; score: number; reason?: string };
-      }
-    >
-  > {
-    await this.index.sync();
-    const scopes = [...new Set(this.store.list().notes.map((n) => n.meta.scope))];
-    const waiting = this.index.candidates(scopes, ["inbox"]);
-    const out: Awaited<ReturnType<Garuna["inboxContext"]>> = {};
-    for (const n of waiting) {
-      const close = (statuses: Status[]) =>
-        this.index
-          .nearest(n.vector, scopes, statuses)
-          .filter((x) => x.note.id !== n.id && x.score >= near)
-          .slice(0, 3)
-          .map((x) => ({ id: x.note.id, score: Math.round(x.score * 1000) / 1000 }));
-      const [turned] = close(["rejected"]);
-      out[n.id] = {
-        active: close(["active"]),
-        inbox: close(["inbox"]),
-        ...(turned ? { rejected: { ...turned, reason: this.store.get(turned.id)?.meta.rejected_reason } } : {}),
-      };
-    }
-    return out;
+  inboxContext(near?: number): ReturnType<typeof related.inboxContext> {
+    return related.inboxContext(this, near);
   }
 
   /** A draft of one rule in place of several that cover the same thing. Saves nothing. */
@@ -419,112 +321,27 @@ export class Garuna {
     );
   }
 
-  /**
-   * Ends with one rule where there were several about the same thing: either one of them is
-   * kept and the others are put away (`keep`), or a new rule (`text`) replaces them all.
-   */
-  async combine(ids: string[], choice: { keep: string } | { text: string; scope?: string }): Promise<StoredNote> {
-    const notes = [...new Set(ids)].map((id) => this.store.get(id) ?? fail(`note not found: ${id}`));
-    if (notes.length < 2) throw new Error("two or more notes are needed");
-    let result: StoredNote;
-    if ("keep" in choice) {
-      result = notes.find((n) => n.meta.id === choice.keep) ?? fail("the note to keep is not one of them");
-      for (const n of notes)
-        if (n.meta.id !== choice.keep) this.store.setStatus(n.meta.id, "archived", { reason: "another rule covers it", by: choice.keep });
-    } else {
-      const text = choice.text.trim();
-      if (text.length < 3) throw new Error("the rule is empty");
-      const first = notes[0]!;
-      result = this.store.create({
-        body: text,
-        scope: choice.scope ?? (notes.every((n) => n.meta.scope === first.meta.scope) ? first.meta.scope : "global"),
-        tags: [...new Set(notes.flatMap((n) => n.meta.tags))].slice(0, 6),
-        confidence: 1,
-        source: { agent: "dashboard", date: new Date().toISOString().slice(0, 10) },
-      });
-      const examples = [...new Set(notes.flatMap((n) => n.meta.examples ?? []))].slice(0, 6);
-      const triggers = [...new Set(notes.flatMap((n) => n.meta.triggers ?? []))].slice(0, 12);
-      if (examples.length || triggers.length)
-        this.store.update(result.meta.id, (d) => {
-          if (examples.length) d.meta.examples = examples;
-          if (triggers.length) d.meta.triggers = triggers;
-        });
-      this.store.supersede(
-        result.meta.id,
-        notes.map((n) => n.meta.id),
-      );
-    }
-    clearSuggestions(
-      this.store,
-      notes.map((n) => n.meta.id),
-    );
-    await this.index.sync();
-    return this.store.get(result.meta.id)!;
+  combine(ids: string[], choice: { keep: string } | { text: string; scope?: string }): Promise<StoredNote> {
+    return this.synced(() => review.combine(this.store, ids, choice));
   }
 
-  /**
-   * Takes back a replacement (a merge, a rewording, a newer rule that superseded older ones):
-   * the notes it replaced become active again and the replacement is archived. Restoring one
-   * replaced note on its own would leave it active next to the rule that already contains it.
-   */
-  async undoReplace(id: string): Promise<{ restored: string[] }> {
-    const n = this.store.get(id);
-    if (!n) throw new Error(`note not found: ${id}`);
-    const restored = n.meta.supersedes.filter((old) => {
-      const o = this.store.get(old);
-      return o?.meta.status === "superseded" && o.meta.superseded_by === id;
-    });
-    if (!restored.length) throw new Error("this note replaced nothing that can be brought back");
-    for (const old of restored) {
-      this.store.update(old, (o) => {
-        o.meta.status = "active";
-        o.meta.superseded_by = null;
-      });
-      this.store.log({ type: "status", id: old, status: "active", reason: "replacement undone" });
-    }
-    this.store.update(id, (x) => void (x.meta.supersedes = x.meta.supersedes.filter((s) => !restored.includes(s))));
-    this.store.setStatus(id, "archived", { reason: "replacement undone" });
-    await this.index.sync();
-    return { restored };
+  undoReplace(id: string): Promise<{ restored: string[] }> {
+    return this.synced(() => review.undoReplace(this.store, id));
   }
 
-  /**
-   * How the active notes relate, for drawing memory as a map: two notes are linked when each is
-   * among the other's `k` closest, or when they are closer than `strong`. Embedding scores of
-   * unrelated rules sit high (around 0.88), so a plain threshold would link everything.
-   */
-  async links(opts: { k?: number; strong?: number; max?: number } = {}): Promise<{ a: string; b: string; score: number }[]> {
+  /** Runs a change to the notes and brings the index up to date. What the user decides lives in review.ts. */
+  private async synced<T>(change: () => T): Promise<T> {
+    const res = change();
     await this.index.sync();
-    const scopes = [...new Set(this.store.list().notes.map((n) => n.meta.scope))];
-    const notes = this.index.candidates(scopes, ["active"]).slice(0, opts.max ?? 400);
-    const k = opts.k ?? 3;
-    const strong = opts.strong ?? 0.9;
-    const near = notes.map((n, i) =>
-      notes
-        .flatMap((m, j) => (i === j ? [] : [{ j, score: cosine(n.vector, m.vector) }]))
-        .sort((x, y) => y.score - x.score)
-        .slice(0, k),
-    );
-    const out: { a: string; b: string; score: number }[] = [];
-    near.forEach((list, i) => {
-      for (const { j, score } of list) {
-        const mutual = near[j]!.some((x) => x.j === i);
-        if (
-          (mutual || score >= strong) &&
-          !out.some((l) => (l.a === notes[j]!.id && l.b === notes[i]!.id) || (l.a === notes[i]!.id && l.b === notes[j]!.id))
-        )
-          out.push({ a: notes[i]!.id, b: notes[j]!.id, score: Math.round(score * 1000) / 1000 });
-      }
-    });
-    return out;
+    return res;
   }
 
-  /** Semantic search across every scope (for CLI / dashboard). */
-  async search(query: string, opts: { statuses?: Status[]; limit?: number } = {}) {
-    await this.index.sync();
-    const [q] = await this.embedder.embed([query], "query");
-    const all = this.store.list().notes.map((n) => n.meta.scope);
-    return this.index.nearest(q!, [...new Set(all)], opts.statuses ?? ["active", "inbox"]).slice(0, opts.limit ?? 10);
+  links(opts?: { k?: number; strong?: number; max?: number }): ReturnType<typeof related.links> {
+    return related.links(this, opts);
+  }
+
+  search(query: string, opts?: { statuses?: Status[]; limit?: number }): ReturnType<typeof related.search> {
+    return related.search(this, query, opts);
   }
 
   close(): void {
