@@ -48,6 +48,7 @@
   .editor textarea { min-height: 120px; }
   .editor label { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
   .editor select, .editor input { min-width: 0; padding: 6px 8px; }
+  .add select { flex: 1; min-width: 0; }
   .seg { display: flex; }
   .seg button { border-radius: 0; margin-left: -1px; }
   .seg button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; } .seg button:last-child { border-radius: 0 4px 4px 0; }
@@ -116,7 +117,7 @@
   .rule.sel { border-color: var(--accent); border-left-color: var(--accent); background: var(--accent-soft); }
   .rule .txt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px; }
   .rule .meta { display: block; margin-top: 3px; color: var(--muted); font-size: 11.5px; }
-  .focus > .card:first-child { border-left-color: var(--accent); }
+  .card.k-global { border-left-color: var(--accent); } .card.k-project { border-left-color: var(--moss); }
   .tree { margin-left: 18px; border-left: 2px solid var(--accent); padding: 2px 0 2px 0; }
   .tree .leaf { position: relative; margin: 0 0 10px 22px; }
   .tree .leaf::before { content: ""; position: absolute; left: -25px; top: 24px; width: 22px; border-top: 2px solid var(--accent); }
@@ -307,14 +308,14 @@
     <div id="error" class="error" hidden></div>
     <div class="toolbar">
       <input type="search" id="q" placeholder="Search memory by meaning…" aria-label="Search memory">
-      <select id="sort" aria-label="Sort notes" hidden><option value="new">Newest first</option><option value="most">Most injected</option><option value="least">Least injected</option><option value="linked">Most linked</option></select>
+      <select id="sort" aria-label="Sort notes" hidden><option value="new">Newest first</option><option value="most">Given most</option><option value="least">Given least</option><option value="linked">Most linked</option></select>
       <div class="seg" id="view" role="group" aria-label="How to show memory" hidden><button class="btn" data-view="neurons">Neurons</button><button class="btn" data-view="list">List</button></div>
       <button class="btn" id="addToggle">Add rule</button>
     </div>
     <form class="add" id="addForm">
       <textarea id="addBody" placeholder="One imperative, self-contained rule…" required></textarea>
       <div class="row">
-        <input type="text" id="addScope" value="global" aria-label="Scope" title="global | project:owner/repo | lang:x | stack:x">
+        <select id="addScope" aria-label="Where the rule applies"><option value="global">Everywhere</option></select>
         <input type="text" id="addTags" placeholder="tags, comma separated" aria-label="Tags">
         <button class="btn primary" type="submit">Save</button>
       </div>
@@ -387,6 +388,9 @@ async function refresh() {
     const all = state.notes.map((n) => n.meta.id + n.meta.updated).join();
     // Not waited for: the first answer embeds every note, and the page must not sit blank meanwhile.
     if (all !== state.inboxFor) { state.inboxFor = all; api("/api/inbox").then((r) => { state.inbox = r; if (state.tab !== "active" && !state.busy && !document.querySelector(".editor, .when[open], .hold")) render(); }).catch(showError); }
+    const pick = document.getElementById("addScope"), kept = pick.value;
+    pick.replaceChildren(...[...new Set(["global", ...(stats.scopes || [])])].map((sc) => h("option", { value: sc }, sc === "global" ? "Everywhere" : `${sc.split(":")[0] === "project" ? "Only in" : "Only for"} ${scopeLabel(sc)}`)));
+    pick.value = kept;
     showError(null);
     render();
   } catch (e) { showError(e); }
@@ -450,7 +454,7 @@ function noteCard(n, score, ctx) {
     const ta = h("textarea", { "aria-label": "Rule" }, n.body);
     // Where it applies can change too: a project rule that holds everywhere is promoted here.
     const scopes = [...new Set(["global", ...(state.stats?.scopes || []), n.meta.scope])];
-    const where = h("select", { "aria-label": "Where the rule applies" }, scopes.map((sc) => h("option", { value: sc, selected: sc === n.meta.scope }, sc === "global" ? "Everywhere" : `${sc.split(":")[0] === "project" ? "Project" : "Only for"} ${sc.slice(sc.indexOf(":") + 1)}`)));
+    const where = h("select", { "aria-label": "Where the rule applies" }, scopes.map((sc) => h("option", { value: sc, selected: sc === n.meta.scope }, sc === "global" ? "Everywhere" : `${sc.split(":")[0] === "project" ? "Only in" : "Only for"} ${scopeLabel(sc)}`)));
     const tags = h("input", { type: "text", value: (n.meta.tags || []).join(", "), placeholder: "tags, comma separated", "aria-label": "Tags" });
     body.replaceWith(h("div", { class: "editor" }, ta,
       h("label", {}, "Applies to", where),
@@ -482,11 +486,11 @@ function noteCard(n, score, ctx) {
   const loadHistory = () => api(`/api/notes/${n.meta.id}/usage`).then(({ history: rows }) => history.replaceChildren(
     rows.length ? h("table", {}, h("tbody", {}, rows.slice(0, 50).map((r) => h("tr", {},
       h("td", {}, new Date(r.ts).toLocaleString()), h("td", {}, r.agent), h("td", {}, VIA[r.via] || r.via), h("td", { class: "n" }, r.score != null && r.via !== "session" ? `match ${r.score.toFixed(3)}` : "")))))
-      : "Never injected.", rows.length > 50 ? h("div", {}, `…and ${rows.length - 50} earlier`) : null)).catch(showError);
+      : "Never given to an agent yet.", rows.length > 50 ? h("div", {}, `…and ${rows.length - 50} earlier`) : null)).catch(showError);
   if (state.open[n.meta.id]) loadHistory();
   const used = s === "active" || u
     ? h("span", { class: "used", title: u ? `prompt ${u.prompt} · action ${u.action} · session start ${u.session} · ${u.sessions} sessions` : "" },
-        u ? ["injected ", h("b", {}, `${u.total}×`), ` · last ${ago(u.last)} `] : "never injected ",
+        u ? ["given ", h("b", {}, `${u.total}×`), `, last ${ago(u.last)} `] : "never given ",
         u ? h("button", { class: "linkbtn", onclick: () => { state.open[n.meta.id] = !state.open[n.meta.id]; history.hidden = !state.open[n.meta.id]; if (!history.hidden) loadHistory(); } }, "history") : null)
     : null;
   // What makes this rule come up, kept apart from what the agent is told: a line for the
@@ -606,13 +610,13 @@ function noteCard(n, score, ctx) {
     always ? "At the start of every session, whatever the task."
       : exs.length ? [h("div", { class: "muted" }, `${scopeLabel(n.meta.scope)}, for requests like:`), exs.map((x) => h("span", { class: "ex" }, `“${x}”`))]
       : h("div", { class: "muted" }, `${scopeLabel(n.meta.scope)}. No example prompts yet: it is matched by the rule text.`));
-  return h("div", { class: "card" },
+  return h("div", { class: `card k-${scopeKind(n.meta.scope)}` },
     what ? h("div", { class: "proposal" }, what, replaced.length ? h("small", {}, " · new rule:") : null) : null,
     body,
     !review && r ? h("div", { class: "reason" }, r) : null,
     review ? h("div", { class: "facts" }, changes, why, comesUp) : null,
     h("div", { class: "row" },
-      h("span", { class: "pill " + s }, review ? scopeLabel(n.meta.scope) : n.meta.scope),
+      where(n.meta.scope),
       s !== "active" && !review ? h("span", { class: "pill " + s, title: s === "rejected" ? "Not used, and not learned again" : s === "archived" ? "Not used; can be learned again" : "" }, s === "superseded" ? "replaced" : s) : null,
       n.meta.kind === "discovery" && !review ? h("span", { class: "pill kind", title: "Something the agent found out the hard way, not something you said" }, "discovery") : null,
       s === "rejected" && n.meta.rejected_reason ? h("span", { class: "tag", title: "Why it was turned down" }, state.inbox.reasons[n.meta.rejected_reason] || n.meta.rejected_reason) : null,
@@ -905,9 +909,9 @@ function focusPane(sel, byId, links, go) {
          h("div", { class: "tree" }, ls.map((l) => {
            const o = byId[l.id];
            if (state.combine === o.meta.id) return h("div", { class: "card leaf" }, h("div", { class: "proposal" }, "End with one rule", h("small", {}, " · rule 1 is the one above, rule 2 is this one")), chooser(sel, o));
-           return h("div", { class: "card leaf" },
+           return h("div", { class: `card leaf k-${scopeKind(o.meta.scope)}` },
              h("div", { class: "body click", onclick: () => go(o.meta.id), role: "link", tabindex: 0, onkeydown: (ev) => { if (ev.key === "Enter") go(o.meta.id); } }, o.body),
-             h("div", { class: "row" }, h("span", { class: "pill" }, scopeLabel(o.meta.scope)), h("span", { title: `similarity ${l.score}` }, l.score >= 0.92 ? "very close" : l.score >= 0.9 ? "close" : "related"),
+             h("div", { class: "row" }, where(o.meta.scope), h("span", { title: `similarity ${l.score}` }, l.score >= 0.92 ? "very close" : l.score >= 0.9 ? "close" : "related"),
                h("div", { class: "actions" }, h("button", { class: "btn", title: "Keep one of the two, or replace both with one rule", onclick: () => { state.combine = o.meta.id; render(); } }, "Make these one rule"))));
          }))]
       : h("p", { class: "muted" }, "No other rule is close to this one."));
@@ -932,7 +936,7 @@ function renderMemory(list) {
     const k = links(n.meta.id).length, t = total(n);
     return h("button", { class: "rule" + (state.sel === n.meta.id ? " sel" : ""), "aria-current": String(state.sel === n.meta.id), onclick: () => go(n.meta.id) },
       h("span", { class: "txt" }, n.body),
-      h("span", { class: "meta" }, k ? `${k} linked` : "no links", " · ", t ? `used ${t}×` : "not used yet", n.meta.kind === "discovery" ? " · found by the agent" : ""));
+      h("span", { class: "meta" }, k ? `${k} linked` : "no links", " · ", t ? `given ${t}×` : "not given yet", n.meta.kind === "discovery" ? " · found by the agent" : ""));
   };
   const scopes = [...new Set(shown.map((n) => n.meta.scope))].sort((a, b) => (a === "global" ? -1 : b === "global" ? 1 : a.localeCompare(b)));
   const left = h("div", { class: "rules" }, found
@@ -1040,9 +1044,9 @@ function renderNeurons(list, force) {
     notes.map((n) => {
       const id = n.meta.id, u = usage(id), r = Math.min(15, 6.5 + 2.4 * Math.sqrt(u?.total ?? 0)), kind = scopeKind(n.meta.scope), k = links(id).length;
       const stubs = Array.from({ length: 5 }, (_, i) => { const t = seeded(id, 20 + i) * 6.28, len = r + 4 + seeded(id, 40 + i) * 9; return `M${Math.cos(t) * r * 0.8} ${Math.sin(t) * r * 0.8}L${Math.cos(t) * len} ${Math.sin(t) * len}`; }).join("");
-      const tipText = `${n.body}\n\n${scopeLabel(n.meta.scope)} · ${u?.total ? `used ${u.total}×` : "not used yet"} · ${k ? `${k} linked` : "no links"}`;
+      const tipText = `${n.body}\n\n${scopeLabel(n.meta.scope)} · ${u?.total ? `given ${u.total}×` : "not given yet"} · ${k ? `${k} linked` : "no links"}`;
       return sv("g", { class: `neuron k-${kind}` + (state.sel === id ? " sel" : "") + (lit(id) ? "" : " dim") + (near.has(id) || found?.has(id) ? " named" : "") + (u?.last && Date.parse(u.last) > week ? " fired" : ""),
-        transform: `translate(${P[id].x} ${P[id].y})`, "data-id": id, tabindex: 0, role: "button", "aria-label": `${n.body} (${scopeLabel(n.meta.scope)}, used ${u?.total ?? 0} times, ${k} linked)`, "aria-pressed": String(state.sel === id),
+        transform: `translate(${P[id].x} ${P[id].y})`, "data-id": id, tabindex: 0, role: "button", "aria-label": `${n.body} (${scopeLabel(n.meta.scope)}, given ${u?.total ?? 0} times, ${k} linked)`, "aria-pressed": String(state.sel === id),
         onclick: () => { if (!state.dragged) go(id); }, onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(id); } },
         onmousemove: (ev) => tip(ev, tipText, true), onmouseleave: (ev) => tip(ev, "") },
         // The inner group drifts a little, each neuron at its own pace, so the tissue looks alive.
@@ -1080,8 +1084,8 @@ function renderNeurons(list, force) {
         decisionsDue() ? h("a", { class: "due-note", href: "/inbox", onclick: (ev) => { ev.preventDefault(); goTab("inbox"); } }, `${decisionsDue()} decision${decisionsDue() === 1 ? "" : "s"} waiting in the inbox`) : null,
         h("div", { class: "muted", style: "margin-top:6px" }, "Each neuron is a rule. Hover one to read it, click it to open it and light up the rules it is linked to. Scroll to zoom, drag to move."),
         h("div", { class: "legend" },
-          h("span", {}, h("i", { class: "soma-s" }), h("i", { class: "soma-l" }), "bigger: used more often"),
-          h("span", {}, h("i", { class: "glow" }), "glowing: used this week"),
+          h("span", {}, h("i", { class: "soma-s" }), h("i", { class: "soma-l" }), "bigger: given more often"),
+          h("span", {}, h("i", { class: "glow" }), "glowing: given this week"),
           h("span", {}, h("i", { class: "line" }), "fibre: two rules about related things"))),
       h("h2", {}, "Regions", h("small", {}, "where rules apply; click to go there")),
       L.regions.map((R) => h("button", { class: "rule", onclick: () => fit(R) }, h("span", { class: "txt" }, h("i", { class: `dot k-${scopeKind(R.scope)}`, style: "display:inline-block;margin-right:8px" }), scopeLabel(R.scope)), h("span", { class: "meta" }, `${R.members.length} rule${R.members.length === 1 ? "" : "s"}`))),
@@ -1109,7 +1113,7 @@ function fire(id, f, again) {
   const n = state.notes.find((x) => x.meta.id === id), feed = document.querySelector(".feed");
   if (!n || !feed) return;
   const how = f.agent === "preview" ? "preview" : `${f.agent}${f.via === "action" ? ", before an action" : f.via === "session" ? ", session start" : ""}`;
-  const line = h("div", {}, h("b", {}, "Used just now"), ` · ${how}`, h("span", {}, n.body.length > 110 ? n.body.slice(0, 110) + "…" : n.body));
+  const line = h("div", {}, h("b", {}, "Given just now"), ` · ${how}`, h("span", {}, n.body.length > 110 ? n.body.slice(0, 110) + "…" : n.body));
   feed.prepend(line);
   while (feed.children.length > 3) feed.lastChild.remove();
   setTimeout(() => line.remove(), 9000);
