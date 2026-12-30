@@ -147,18 +147,20 @@
   .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
   .btn.danger { color: var(--danger); }
   .card { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--stone); border-radius: 4px; padding: 14px 16px; margin-bottom: 10px; }
-  .card .body { font-size: 15px; white-space: pre-wrap; }
+  .card .body { font: 17px/1.55 var(--serif); white-space: pre-wrap; max-width: 72ch; }
+  .card.leaf .body, .near > div, .fact li > div { font-family: var(--serif); font-size: 15px; line-height: 1.5; }
   .card .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; color: var(--muted); font-size: 12px; }
   .card .actions { margin-left: auto; display: flex; gap: 6px; }
-  .pill { font-family: var(--mono); font-size: 11px; padding: 2px 8px; border-radius: 3px; background: var(--moss-soft); color: var(--moss); }
+  .pill { font-size: 11.5px; padding: 2px 8px; border-radius: 3px; background: var(--moss-soft); color: var(--moss); }
   .pill.inbox { background: var(--warn-soft); color: var(--warn); }
   .pill.rejected, .pill.superseded { background: var(--danger-soft); color: var(--danger); }
   .pill.archived { background: var(--line); color: var(--muted); }
   .pill.kind { background: var(--accent-soft); color: var(--accent); }
-  .proposal { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
-  .proposal small { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); }
+  .proposal { font-size: 13px; font-weight: 600; color: var(--accent); margin-bottom: 6px; }
+  .proposal small { font-weight: 400; font-size: 12px; color: var(--muted); margin-left: 8px; }
   .reason ul { margin: 4px 0 0; padding-left: 18px; }
-  .reason { margin-top: 8px; padding: 6px 10px; border-left: 2px solid var(--accent); background: var(--accent-soft); font-size: 13px; }
+  .reason { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .reason li { font: 15px/1.5 var(--serif); color: var(--text); margin-bottom: 4px; }
   .used { font-variant-numeric: tabular-nums; }
   .used b { color: var(--text); font-weight: 600; }
   .linkbtn { font: inherit; font-size: 12px; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
@@ -178,11 +180,12 @@
   .match input, .match textarea { min-width: 0; padding: 6px 8px; font: inherit; font-size: 13px; }
   .match textarea { min-height: 0; resize: vertical; }
   .topic { border-left: 2px solid var(--accent); padding-left: 12px; margin: 0 0 18px; }
-  .topic > h3 { font: 600 12px system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); margin: 0 0 8px; }
+  .topic > h3 { font: 600 13px system-ui, sans-serif; color: var(--accent); margin: 0 0 8px; }
+  .topic > h3 small { font-weight: 400; font-size: 12px; color: var(--muted); margin-left: 8px; }
   .facts { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
   .fact { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
-  .fact .k { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
-  .fact blockquote { margin: 0 0 4px; padding-left: 10px; border-left: 2px solid var(--accent); font-family: var(--serif); font-size: 14px; }
+  .fact .k { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .fact blockquote { margin: 0 0 4px; padding-left: 10px; border-left: 2px solid var(--accent); font: 15px/1.5 var(--serif); }
   .fact ul { margin: 4px 0 0; padding-left: 18px; } .fact li { margin-bottom: 4px; }
   .fact .ex { display: block; }
   .body ins, .fact ins { text-decoration: none; background: var(--moss-soft); color: var(--moss); border-radius: 2px; padding: 0 1px; }
@@ -565,23 +568,23 @@ function noteCard(n, score, ctx) {
   };
   const near = s !== "inbox" || !ctx ? null : [
     ctx.active.map((x) => byId(x.id)).filter((o) => o && !(n.meta.supersedes || []).includes(o.meta.id)).map((o) => h("div", { class: "near" },
-      h("b", {}, "A rule in use says nearly the same"), h("span", { class: "muted" }, ` · ${o.meta.scope}`), h("div", {}, o.body),
+      h("b", {}, "A rule in use says nearly the same"), " ", where(o.meta.scope), h("div", {}, o.body),
       h("div", { class: "actions" },
         Object.assign(h("button", { class: "btn", onclick: rejectAs("covered") }, "It's the same: drop this lesson"), { title: "Rejects this lesson as already covered. The rule in use stays as it is." }),
         Object.assign(h("button", { class: "btn", onclick: fold(o) }, "Write one rule from both…"), { title: "Drafts one rule that says what both say. Nothing changes until you save." })))),
     ctx.rejected && byId(ctx.rejected.id) ? h("div", { class: "near" }, h("b", {}, "Close to a lesson you turned down"),
-      h("span", { class: "muted" }, ctx.rejected.reason ? ` · ${state.inbox.reasons[ctx.rejected.reason] || ctx.rejected.reason}` : ""), h("div", {}, byId(ctx.rejected.id).body)) : null];
-  const what = !replaced.length ? (s === "inbox" ? (n.meta.kind === "discovery" ? "New: something the agent found out" : "New lesson") : null)
-    : r.startsWith("Merges") ? `Proposed: one rule in place of these ${replaced.length}`
-    : r.startsWith("Clearer") ? "Proposed: a clearer wording of an existing rule"
-    : r.startsWith("Adds to") ? "Proposed: an existing rule, with what a later session added"
-    : r.startsWith("The same rule is in use") ? "Proposed: one rule for every project in place of a project rule"
-    : r.startsWith("The same rule") ? `Proposed: one global rule in place of ${replaced.length} project rules`
-    : "Proposed: a replacement for an existing rule";
+      h("span", { class: "muted" }, ctx.rejected.reason ? `: ${state.inbox.reasons[ctx.rejected.reason] || ctx.rejected.reason}` : ""), h("div", {}, byId(ctx.rejected.id).body)) : null];
+  const what = !replaced.length ? (s === "inbox" ? (n.meta.kind === "discovery" ? "Something the agent found out" : "New lesson") : null)
+    : r.startsWith("Merges") ? `One rule in place of these ${replaced.length}`
+    : r.startsWith("Clearer") ? "A clearer wording of a rule in use"
+    : r.startsWith("Adds to") ? "A rule in use, with what a later session added"
+    : r.startsWith("The same rule is in use") ? "One rule for every project in place of a project rule"
+    : r.startsWith("The same rule") ? `One rule for every project in place of ${replaced.length} project rules`
+    : "A replacement for a rule in use";
   // What a decision needs, in the order it is asked: what changes, why it is proposed, when it would come up.
   const review = s === "inbox";
   const fact = (label, ...kids) => h("div", { class: "fact" }, h("span", { class: "k" }, label), h("div", {}, kids));
-  const given = (x) => { const ux = usageOf(x.meta.id); return ux ? `given ${ux.total}× · last ${ago(ux.last)}` : "never given"; };
+  const given = (x) => { const ux = usageOf(x.meta.id); return ux ? `given ${ux.total}×, last ${ago(ux.last)}` : "never given"; };
   const before = replaced.reduce((sum, x) => sum + tokensOf(x.body), 0), after = tokensOf(n.body);
   const wider = replaced.filter((x) => x.meta.scope !== n.meta.scope);
   const changes = !review || !replaced.length ? null : fact("What changes",
@@ -589,7 +592,7 @@ function noteCard(n, score, ctx) {
       ? (marked ? h("div", {}, "Approve replaces the rule in use with the text above (", h("ins", {}, "added"), ", ", h("del", {}, "removed"), "); Reject keeps it as it is.")
           : [h("div", {}, "Approve replaces the rule in use with the text above; Reject keeps it as it is. The rule in use says:"), h("blockquote", {}, replaced[0].body)])
       : [h("div", {}, `Approve replaces these ${replaced.length} rules with the one above; Reject keeps them as they are:`),
-         h("ul", {}, replaced.map((x) => h("li", {}, h("span", { class: "score" }, `${x.meta.id.slice(-6)} · ${scopeLabel(x.meta.scope)} · ${given(x)}`), h("div", {}, x.body))))],
+         h("ul", {}, replaced.map((x) => h("li", {}, h("div", {}, x.body), h("span", { class: "muted" }, where(x.meta.scope), `, ${given(x)}`))))],
     h("div", { class: "muted" }, `About ${before} → ${after} tokens each time it is given${after > before ? ` (${after - before} more)` : after < before ? ` (${before - after} fewer)` : ""}.`,
       replaced.length === 1 ? ` The rule in use: ${given(replaced[0])}.` : "",
       wider.length && n.meta.scope === "global" ? ` It would apply in every project, not only in ${[...new Set(wider.map((x) => scopeLabel(x.meta.scope)))].join(", ")}.` : ""),
@@ -611,7 +614,7 @@ function noteCard(n, score, ctx) {
       : exs.length ? [h("div", { class: "muted" }, `${scopeLabel(n.meta.scope)}, for requests like:`), exs.map((x) => h("span", { class: "ex" }, `“${x}”`))]
       : h("div", { class: "muted" }, `${scopeLabel(n.meta.scope)}. No example prompts yet: it is matched by the rule text.`));
   return h("div", { class: `card k-${scopeKind(n.meta.scope)}` },
-    what ? h("div", { class: "proposal" }, what, replaced.length ? h("small", {}, " · new rule:") : null) : null,
+    what ? h("div", { class: "proposal" }, what) : null,
     body,
     !review && r ? h("div", { class: "reason" }, r) : null,
     review ? h("div", { class: "facts" }, changes, why, comesUp) : null,
@@ -822,11 +825,11 @@ function renderRetired(list) {
     if (by) groups.set(by, [...(groups.get(by) || []), n]); else loose.push(n);
   }
   const kids = [];
-  if (groups.size) kids.push(h("h2", {}, "Replaced by a newer rule", h("small", {}, "kept as history; the newer rule is the one in use")),
-    [...groups].map(([by, olds]) => h("div", { class: "card" },
-      h("div", { class: "proposal" }, "In use now"), h("div", { class: "body" }, byId[by].body),
-      h("div", { class: "reason" }, h("b", {}, olds.length === 1 ? "It replaced this rule:" : `It replaced these ${olds.length} rules:`), h("ul", {}, olds.map((o) => h("li", {}, o.body)))),
-      h("div", { class: "row" }, h("span", {}, `replaced ${ago(olds[0].meta.updated)}`),
+  if (groups.size) kids.push(h("h2", {}, "Replaced by a newer rule", h("small", {}, "each card shows the rule in use and, below it, what it replaced")),
+    [...groups].map(([by, olds]) => h("div", { class: `card k-${scopeKind(byId[by].meta.scope)}` },
+      h("div", { class: "body" }, byId[by].body),
+      h("div", { class: "reason" }, olds.length === 1 ? `It replaced this rule ${ago(olds[0].meta.updated)}:` : `It replaced these ${olds.length} rules ${ago(olds[0].meta.updated)}:`, h("ul", {}, olds.map((o) => h("li", {}, o.body)))),
+      h("div", { class: "row" }, where(byId[by].meta.scope),
         h("div", { class: "actions" }, Object.assign(act("Undo", () => api(`/api/notes/${by}/undo`, { method: "POST" })), { title: "Bring the replaced rules back and retire the newer one" }))))));
   const section = (title, hint, status) => {
     const items = loose.filter((n) => n.meta.status === status);
@@ -889,7 +892,7 @@ function decisionCard(sg) {
   const { n, other } = parts;
   const dismiss = runThen(() => api("/api/suggestions/dismiss", { method: "POST", body: JSON.stringify({ id: sg.id, kind: sg.kind }) }));
   if (sg.kind === "conflict" && other)
-    return h("div", { class: "card" }, h("div", { class: "proposal" }, "Two rules disagree", h("small", {}, " · choose how to end with one")), chooser(n, other, { leave: dismiss }));
+    return h("div", { class: "card" }, h("div", { class: "proposal" }, "Two rules disagree", h("small", {}, "choose how to end with one")), chooser(n, other, { leave: dismiss }));
   const remove = runThen(() => api(`/api/notes/${sg.id}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) }).then(() => api("/api/suggestions/dismiss", { method: "POST", body: JSON.stringify({ id: sg.id, kind: sg.kind }) })));
   const unused = sg.kind === "unused" || sg.kind === "retire";
   return h("div", { class: "card" },
@@ -908,7 +911,7 @@ function focusPane(sel, byId, links, go) {
       ? [h("h2", {}, "Linked to this rule", h("small", {}, "click one to go there")),
          h("div", { class: "tree" }, ls.map((l) => {
            const o = byId[l.id];
-           if (state.combine === o.meta.id) return h("div", { class: "card leaf" }, h("div", { class: "proposal" }, "End with one rule", h("small", {}, " · rule 1 is the one above, rule 2 is this one")), chooser(sel, o));
+           if (state.combine === o.meta.id) return h("div", { class: "card leaf" }, h("div", { class: "proposal" }, "End with one rule", h("small", {}, "rule 1 is the one above, rule 2 is this one")), chooser(sel, o));
            return h("div", { class: `card leaf k-${scopeKind(o.meta.scope)}` },
              h("div", { class: "body click", onclick: () => go(o.meta.id), role: "link", tabindex: 0, onkeydown: (ev) => { if (ev.key === "Enter") go(o.meta.id); } }, o.body),
              h("div", { class: "row" }, where(o.meta.scope), h("span", { title: `similarity ${l.score}` }, l.score >= 0.92 ? "very close" : l.score >= 0.9 ? "close" : "related"),
@@ -936,7 +939,7 @@ function renderMemory(list) {
     const k = links(n.meta.id).length, t = total(n);
     return h("button", { class: "rule" + (state.sel === n.meta.id ? " sel" : ""), "aria-current": String(state.sel === n.meta.id), onclick: () => go(n.meta.id) },
       h("span", { class: "txt" }, n.body),
-      h("span", { class: "meta" }, k ? `${k} linked` : "no links", " · ", t ? `given ${t}×` : "not given yet", n.meta.kind === "discovery" ? " · found by the agent" : ""));
+      h("span", { class: "meta" }, k ? `${k} linked` : "no links", ", ", t ? `given ${t}×` : "not given yet", n.meta.kind === "discovery" ? " · found by the agent" : ""));
   };
   const scopes = [...new Set(shown.map((n) => n.meta.scope))].sort((a, b) => (a === "global" ? -1 : b === "global" ? 1 : a.localeCompare(b)));
   const left = h("div", { class: "rules" }, found
@@ -1113,7 +1116,7 @@ function fire(id, f, again) {
   const n = state.notes.find((x) => x.meta.id === id), feed = document.querySelector(".feed");
   if (!n || !feed) return;
   const how = f.agent === "preview" ? "preview" : `${f.agent}${f.via === "action" ? ", before an action" : f.via === "session" ? ", session start" : ""}`;
-  const line = h("div", {}, h("b", {}, "Given just now"), ` · ${how}`, h("span", {}, n.body.length > 110 ? n.body.slice(0, 110) + "…" : n.body));
+  const line = h("div", {}, h("b", {}, "Given just now"), ` to ${how}`, h("span", {}, n.body.length > 110 ? n.body.slice(0, 110) + "…" : n.body));
   feed.prepend(line);
   while (feed.children.length > 3) feed.lastChild.remove();
   setTimeout(() => line.remove(), 9000);
@@ -1213,7 +1216,7 @@ function inboxTopics() {
     const cards = g.map((n) => noteCard(n, null, ctx[n.meta.id]));
     const rivals = g.length > 1 && g.every((a) => g.some((b) => a !== b && rival(a, b)));
     return g.length > 1
-      ? h("div", { class: "unit topic" }, h("h3", {}, rivals ? `${g.length} proposals for the same rule · approving one puts the others away` : `${g.length} lessons about the same thing`), cards)
+      ? h("div", { class: "unit topic" }, h("h3", {}, rivals ? [`${g.length} proposals for the same rule`, h("small", {}, "approving one puts the others away")] : `${g.length} lessons about the same thing`), cards)
       : h("div", { class: "unit single" }, cards[0]);
   });
 }
