@@ -70,6 +70,7 @@
       "version": "0.2.0",
       "dependencies": {
         "@zure-garuna/core": "workspace:*",
+        "zod": "^4.6.7",
       },
     },
   },

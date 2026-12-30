@@ -15,8 +15,16 @@ entries come from the Conventional Commits since the previous tag.
 - The store and the config file are closed to other users of the machine. An
   existing store is closed the next time it is opened. Errors are no longer
   logged to `/tmp` when the config can't be read.
+- The dashboard only runs its own script (a content security policy with a
+  nonce), and the local API refuses a body that doesn't fit, naming the field.
 - The npm package no longer installs OpenCode's plugin SDK, nor the packages
   with known vulnerabilities that came with it.
+
+### Fixes
+
+- A suggestion to retire a rule can be dismissed.
+- A transcript line that is JSON but not a message no longer stops learning
+  from that session.
 
 ## 0.2.0 (2026-12-28)
 

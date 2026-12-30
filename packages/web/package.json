@@ -5,7 +5,8 @@
   "type": "module",
   "main": "src/server.ts",
   "dependencies": {
-    "@zure-garuna/core": "workspace:*"
+    "@zure-garuna/core": "workspace:*",
+    "zod": "^4.6.7"
   },
   "scripts": {
     "test": "bun test",

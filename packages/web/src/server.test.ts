@@ -83,6 +83,43 @@ describe("server security", () => {
     expect((await call("/inbox", { host: "evil.example" })).status).toBe(403);
   });
 
+  test("only the page's own script may run", async () => {
+    const { call } = setup();
+    const [a, b] = [await call("/", { token: null }), await call("/", { token: null })];
+    const policy = a.headers.get("content-security-policy")!;
+    const nonce = /script-src 'nonce-([^']+)'/.exec(policy)![1]!;
+    const html = await a.text();
+    expect(html.match(/<script\b[^>]*>/g)).toEqual([`<script nonce="${nonce}">`]);
+    expect(policy).not.toMatch(/script-src[^;]*unsafe/);
+    expect(html).not.toMatch(/<[^>]+\son[a-z]+=/i);
+    expect(b.headers.get("content-security-policy")).not.toBe(policy);
+  });
+
+  test("a body that doesn't fit is refused, and says which field", async () => {
+    const { g, call } = setup();
+    const n = g.store.create({ body: "Use bun test.", scope: "global" });
+    const send = (path: string, body: unknown, method = "POST") => call(path, { method, body: JSON.stringify(body) });
+    const bad: [string, unknown, string?][] = [
+      ["/api/notes", { body: "  " }],
+      ["/api/notes", { body: "x", tags: "testing" }],
+      ["/api/notes", null],
+      ["/api/inject", { prompt: "x" }],
+      ["/api/combine", { ids: [n.meta.id], keep: n.meta.id }],
+      ["/api/combine", { ids: [n.meta.id, "b"] }],
+      ["/api/search", { query: 3 }],
+      [`/api/notes/${n.meta.id}`, { tags: [1] }, "PATCH"],
+    ];
+    for (const [path, body, method] of bad) expect((await send(path, body, method)).status).toBe(400);
+    expect((await (await send("/api/notes", { body: "x", tags: "testing" })).json()).error).toStartWith("tags: ");
+    expect(g.store.list().notes).toHaveLength(1);
+  });
+
+  test("a hook is answered whatever it says about its session", async () => {
+    const { call } = setup();
+    const res = await call("/api/inject", { method: "POST", body: JSON.stringify({ prompt: "x", cwd: "/tmp", agent: null, session: 7 }) });
+    expect(res.status).toBe(200);
+  });
+
   test("path traversal in ids is impossible", async () => {
     const { call } = setup();
     expect((await call("/api/notes/..%2F..%2Fetc")).status).toBe(404);
@@ -266,7 +303,7 @@ describe("usage and actions", () => {
     expect(one.meta).toMatchObject({ status: "active", scope: "project:x/y" });
     expect(one.meta.supersedes.sort()).toEqual([b.meta.id, c.meta.id].sort());
     expect(g.store.get(c.meta.id)!.meta).toMatchObject({ status: "superseded", superseded_by: one.meta.id });
-    expect((await call("/api/combine", { method: "POST", body: JSON.stringify({ ids: [one.meta.id], text: "x" }) })).status).toBe(500);
+    expect((await call("/api/combine", { method: "POST", body: JSON.stringify({ ids: [one.meta.id], text: "x" }) })).status).toBe(400);
     expect((await call("/api/combine/propose", { method: "POST", body: JSON.stringify({ ids: [one.meta.id, a.meta.id] }) })).status).toBe(
       500,
     ); // no model in tests

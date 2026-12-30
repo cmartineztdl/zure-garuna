@@ -8,6 +8,8 @@ import { redact } from "./privacy";
 import { usageByNote } from "./stats";
 import type { Store, StoredNote } from "./store";
 
+export const SUGGESTION_KINDS = ["unused", "graduate", "conflict", "retire"] as const;
+
 /**
  * Upkeep of the memory as a whole. Nothing here changes an active rule on its own: expired
  * notes are archived (their date said so), everything else is a suggestion or a proposal that
@@ -21,7 +23,7 @@ export interface Suggestion {
    * file entry. conflict: another active rule covers the same thing and disagrees with it.
    * retire: the curator found it is not needed (another rule says it all, or it was a one-off).
    */
-  kind: "unused" | "graduate" | "conflict" | "retire";
+  kind: (typeof SUGGESTION_KINDS)[number];
   detail: string;
   /** conflict: the rule it disagrees with. */
   other?: string;
