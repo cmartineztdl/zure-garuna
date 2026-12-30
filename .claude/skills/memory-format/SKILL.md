@@ -51,6 +51,8 @@ examples: [...]         # optional: prompts the rule should answer
 when: …                 # optional: the situation in one line; matched INSTEAD of the body when present
 not: [...]              # optional: prompts the rule must stay out of
 triggers: [...]         # optional: words/phrases (* wildcard) that bring it up whatever the score
+translations:           # optional, written when learn.alsoIn names languages: matched, shown, never injected
+  Spanish: { text: "...", of: "<mark of the rule text it was made from>" }
 rejected_reason: one-off  # optional, rejected notes: covered | one-off | not-agent | wrong | not-worth
 created: 2026-12-20T10:00:00Z
 updated: 2026-12-20T10:00:00Z

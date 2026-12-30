@@ -172,6 +172,11 @@ and change this:
   waits once, so the agent reads the rule before it runs
   (`actions.holdOnTrigger`); a single-word trigger brings the rule up without
   making the command wait.
+- If you write prompts in more than one language, set `learn.alsoIn`
+  (`["Spanish"]`): each rule's text is also kept in that language, only to
+  find the rule. The agent is still given the rule as written, and the
+  dashboard shows both. Run `garuna examples` to translate the rules you
+  already have.
 - `retrieval.calMin` in the settings (4 by default) is the bar every rule has
   to reach. Raise it if rules come up too easily.
 
