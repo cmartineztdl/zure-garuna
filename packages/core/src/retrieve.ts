@@ -66,7 +66,7 @@ export interface Retrieved {
 }
 
 const STOPWORDS = new Set(
-  "the and for this that with not never always use you can add new into from have make when what how should please una uno los las por del para que esto este esta con sin como cuando siempre nunca usa usar".split(" ").map((w) => w.slice(0, 5)),
+  "the and for this that with not never always use you can add new into from have make when what how should please una uno los las por del para que esto este esta con sin como cuando siempre nunca usa usar sobre antes despues hacer hagas hace haz lugar solo entre desde hasta cada todo todos algo puede puedes tiene tienes debe donde porque pero mas muy tambien cosa cosas mismo otro otra nuevo nueva anade anadir agrega agregar quiero necesito".split(" ").map((w) => w.slice(0, 5)),
 );
 
 /** Accent-folded 5-char word stems, a cheap cross-language-ish lexical signal. */
