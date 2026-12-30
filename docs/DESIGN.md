@@ -87,9 +87,14 @@ packages/
   cli/              `garuna` binary (also the hook and learn entrypoints)
   adapter-claude/   Claude Code plugin: hooks.json + handlers + settings.json merge
   adapter-opencode/ OpenCode V2 plugin
-  web/              loopback server + dashboard (single HTML file)
+  web/              loopback server (`server.ts`: who may ask; `api.ts`: what is answered) and the
+                    dashboard (`dashboard.html` + the modules in `dashboard/`, one script for the browser)
   tui/              terminal review, no dependencies
 ```
+
+The dashboard has no framework: `state.ts` holds what is on screen, each view builds its elements
+from it, and `wire.ts` types what the server answers for both sides. The server bundles the script
+when it runs from source; the npm package brings it bundled.
 
 Adapters stay thin: they translate agent events into `Garuna` facade calls
 (`inject`, `alwaysBlock`, `learnSession`) and contain no memory logic.

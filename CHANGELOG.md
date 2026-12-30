@@ -24,6 +24,8 @@ entries come from the Conventional Commits since the previous tag.
 
 ### Fixes
 
+- The inbox says why a lesson waits for review when its words were not found in
+  the session.
 - A suggestion to retire a rule can be dismissed.
 - A transcript line that is JSON but not a message no longer stops learning
   from that session.
