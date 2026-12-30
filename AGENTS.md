@@ -45,6 +45,8 @@ the doc in the same change and say so.
   append the results to `packages/core/eval/RESULTS.md` with `--record`.
 - **Privacy first.** Every transcript passes through redaction before any
   provider call. Respect the directory denylist in both inject and learn paths.
+- **The local server is a target.** Read `SECURITY.md` before touching a route,
+  the token, the dashboard's page policy or what is written without review.
 - **Recursion guard.** Anything that spawns an agent CLI sets `GARUNA_SKIP=1`,
   and every hook entrypoint checks it first.
 - Do not write Claude or OpenCode hook and plugin APIs from memory. Use the

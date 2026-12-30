@@ -239,6 +239,9 @@ bun run --cwd packages/core eval:retrieval   # local, free
 bun run --cwd packages/core eval:extraction  # calls the extractor model (so do eval:judge and eval:curate)
 ```
 
+What Zure Garuna defends against, what it doesn't, and how to report a
+vulnerability are in [SECURITY.md](SECURITY.md).
+
 Repo rules for AI agents are in [AGENTS.md](AGENTS.md), and the skills are in
 `.claude/skills/`.
 
