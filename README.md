@@ -166,7 +166,10 @@ and change this:
 - In a note's frontmatter (or in that panel): `when` is one line describing
   the situation, matched instead of the rule text; `not` lists prompts the
   rule must stay out of; `triggers` lists words or phrases (`*` is a
-  wildcard) that always bring it up.
+  wildcard) that always bring it up. For a rule about a step the agent takes
+  with one command, such as committing, the trigger is written for you
+  (`git commit`). A command that contains a trigger waits once, so the agent
+  reads the rule before it runs (`actions.holdOnTrigger`).
 - `retrieval.calMin` in the settings (4 by default) is the bar every rule has
   to reach. Raise it if rules come up too easily.
 

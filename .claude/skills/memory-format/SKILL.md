@@ -143,7 +143,11 @@ active ──newer conflicting note──▶ superseded (kept, never injected)
 - `not`: when the closest counter-example is at least as close as the best
   positive vector, the note is `blocked`. `triggers` (`triggerHit`): a hit
   passes whatever the score, beats `not`, and is also looked for in the tool
-  name and raw command at action time (`actionTriggerText`).
+  name and raw command at action time (`actionTriggerText`). A trigger hit at
+  action time also holds the call once (`actions.holdOnTrigger`, default
+  true). `generateSituations` writes examples and, for rules about a step the
+  agent takes with one command, triggers (two words or more, never over the
+  user's own); examples must not state the rule.
 - `Garuna.explainNote(prompt, id, draft)` scores a note with unsaved match
   fields (`NoteIndex.build`), also for inbox notes.
 - A prompt with ≤ `followupMaxWords` content words that finds nothing on its
