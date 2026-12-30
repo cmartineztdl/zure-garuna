@@ -17,6 +17,8 @@ entries come from the Conventional Commits since the previous tag.
   logged to `/tmp` when the config can't be read.
 - The dashboard only runs its own script (a content security policy with a
   nonce), and the local API refuses a body that doesn't fit, naming the field.
+- A learned rule is written without review only if the words it quotes are
+  really yours. Text the agent read somewhere can't become a rule by itself.
 - The npm package no longer installs OpenCode's plugin SDK, nor the packages
   with known vulnerabilities that came with it.
 

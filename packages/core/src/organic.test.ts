@@ -5,7 +5,7 @@ import { ConfigSchema } from "./config";
 import { Garuna } from "./engine";
 import type { LLM } from "./extract";
 import { computeStats, noteHistory, usageByNote } from "./stats";
-import { FakeEmbedder, tempDir } from "./testing";
+import { FakeEmbedder, quoting, tempDir } from "./testing";
 import { dismissSuggestion, readSuggestions } from "./tidy";
 import { failureNote, parseClaudeTranscript } from "./transcript";
 
@@ -43,7 +43,7 @@ class Scripted implements LLM {
       });
     if (system.includes("You will get a TASK"))
       return JSON.stringify({ text: this.answers.text ?? "", ...(this.answers.conflict ? { conflict: true } : {}) });
-    return JSON.stringify({ lessons: this.answers.lessons ?? [] });
+    return JSON.stringify({ lessons: quoting(this.answers.lessons ?? [], user) });
   }
 }
 

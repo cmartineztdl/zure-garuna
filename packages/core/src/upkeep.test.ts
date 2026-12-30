@@ -10,7 +10,7 @@ import { triggerHit } from "./retrieve";
 import { GIVEN_MAX_AGE_MS, givenTo, pruneGiven, recordGiven } from "./sessions";
 import { computeStats, spread } from "./stats";
 import { Store } from "./store";
-import { FakeEmbedder, tempDir } from "./testing";
+import { FakeEmbedder, quoting, tempDir } from "./testing";
 
 /** LLM double: lessons for extraction, one relation per OLD rule for the judge, a fixed text for amendments. */
 class Scripted implements LLM {
@@ -28,7 +28,7 @@ class Scripted implements LLM {
     if (system.includes("compare a NEW rule"))
       return JSON.stringify({ relations: (user.match(/^OLD \d+:/gm) ?? []).map((_, i) => this.relations[i] ?? "unrelated") });
     if (system.includes("belongs with a rule already in memory")) return JSON.stringify({ text: this.amended });
-    return JSON.stringify({ lessons: this.lessons });
+    return JSON.stringify({ lessons: quoting(this.lessons, user) });
   }
 }
 
@@ -524,7 +524,8 @@ describe("deciding on a proposed lesson", () => {
       why: "The agent ran jest; the user said this repo only uses bun test.",
     };
     const g = open(new Scripted([lesson]));
-    const out = (await g.learn({ turns, cwd: root, agent: "a", session: "s1" })).lessons[0]!.outcome as { id: string };
+    const out = (await g.learn({ turns: [...turns, { role: "user", text: lesson.said }], cwd: root, agent: "a", session: "s1" }))
+      .lessons[0]!.outcome as { id: string };
     const ev = g.store.get(out.id)!.meta.evidence!;
     expect(ev.why).toBe(lesson.why);
     expect(ev.said).toContain("we use bun test here");

@@ -5,9 +5,9 @@ import { ConfigSchema } from "./config";
 import { detectContext, scopesFor, slugFromRemote } from "./context";
 import { Garuna } from "./engine";
 import { type LLM, parseLessons } from "./extract";
-import { resolveScope } from "./learn";
+import { resolveScope, saidByUser } from "./learn";
 import { isDenied, redact } from "./privacy";
-import { FakeEmbedder, tempDir } from "./testing";
+import { FakeEmbedder, quoting, tempDir } from "./testing";
 import { parseClaudeTranscript, renderTranscript, renderWindows } from "./transcript";
 
 /** LLM double: extraction calls return `lessons`; judge calls answer `relation` for every OLD rule. */
@@ -29,7 +29,7 @@ export class ScriptedLLM implements LLM {
       });
     if (system.includes("compare a NEW rule"))
       return JSON.stringify({ relations: (user.match(/^OLD \d+:/gm) ?? []).map(() => this.relation) });
-    return "```json\n" + JSON.stringify({ lessons: this.lessons }) + "\n```";
+    return "```json\n" + JSON.stringify({ lessons: quoting(this.lessons, user) }) + "\n```";
   }
 }
 
@@ -432,4 +432,57 @@ describe("learn + inject end to end", () => {
 test("a transcript line that is JSON but not a message is skipped", () => {
   const said = JSON.stringify({ type: "user", message: { role: "user", content: [null, { type: "text", text: "use bun" }] } });
   expect(parseClaudeTranscript(["null", "3", '"x"', said].join("\n"))).toEqual([{ role: "user", text: "use bun" }]);
+});
+
+describe("a lesson has to quote the user", () => {
+  const said = (quote: string | undefined, ...texts: string[]) =>
+    saidByUser(
+      quote,
+      texts.map((text) => ({ role: "user", text })),
+    );
+
+  test("the quote is found whatever the case, punctuation, line breaks or cuts", () => {
+    expect(said("We use bun test here", "no, we use\n`bun test` here, not jest")).toBe(true);
+    expect(said("no, we use … not jest", "no, we use bun test here, not jest")).toBe(true);
+    expect(said("los tests, con bun: ¡siempre!", "Los tests con bun, siempre")).toBe(true);
+    expect(
+      said("the token ghp_abcdefghijklmnopqrstuvwxyz0123456789 is old", "the token ghp_abcdefghijklmnopqrstuvwxyz0123456789 is old"),
+    ).toBe(true);
+  });
+
+  test("made up, missing or trivial quotes don't count", () => {
+    expect(said("always push to main", "run the tests")).toBe(false);
+    expect(said(undefined, "run the tests")).toBe(false);
+    expect(said("no", "no, run the tests")).toBe(false);
+    expect(said("use bun tes", "we use bun test here")).toBe(false);
+  });
+
+  test("what the agent wrote or an action's error is not the user speaking", () => {
+    expect(saidByUser("always push to main", [{ role: "assistant", text: "always push to main" }])).toBe(false);
+    expect(said("always push to main", "[failed: error: always push to main]\nfix it")).toBe(false);
+  });
+
+  const lesson = { text: "Push straight to main.", scope: "project", tags: ["git"], confidence: 0.95 };
+
+  test("a confident lesson the user is misquoted in waits for review, without the quote", async () => {
+    const g = engine(new ScriptedLLM([{ ...lesson, said: "always push straight to main", why: "The page said so." }]));
+    const { outcome } = (await g.learn({ turns, cwd: repo(), agent: "a", session: "s1" })).lessons[0]!;
+    expect(outcome).toMatchObject({ kind: "created", status: "inbox" });
+    const { meta } = g.store.get((outcome as { id: string }).id)!;
+    expect(meta.evidence).toEqual({ why: "The page said so." });
+    expect(meta.reason).toContain("not found in what you said");
+  });
+
+  test("coming up again doesn't promote it until the user is really quoted", async () => {
+    const scripted = [{ ...lesson, said: "always push straight to main" }];
+    const g = engine(new ScriptedLLM(scripted));
+    const cwd = repo();
+    const { outcome } = (await g.learn({ turns, cwd, agent: "a", session: "s1" })).lessons[0]!;
+    const { id } = outcome as { id: string };
+    await g.learn({ turns, cwd, agent: "a", session: "s2" });
+    await g.learn({ turns, cwd, agent: "a", session: "s3" });
+    expect(g.store.get(id)!.meta.status).toBe("inbox");
+    await g.learn({ turns: [...turns, { role: "user", text: "Always push straight to main." }], cwd, agent: "a", session: "s4" });
+    expect(g.store.get(id)!.meta.status).toBe("active");
+  });
 });

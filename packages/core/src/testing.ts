@@ -21,3 +21,14 @@ export class FakeEmbedder implements Embedder {
 export function tempDir(): string {
   return mkdtempSync(join(tmpdir(), "garuna-test-"));
 }
+
+/** Lessons as a model that behaves returns them: each one quotes the user, unless the test says what it quotes. */
+export function quoting(lessons: unknown[], transcript: string): unknown[] {
+  const last = transcript.split(/^(?=USER: |ASSISTANT: )/m).findLast((t) => t.startsWith("USER: ")) ?? "";
+  const said =
+    last
+      .slice(6)
+      .split("\n")
+      .find((l) => l && !l.startsWith("[failed: ")) ?? "";
+  return lessons.map((l) => (l && typeof l === "object" && !("said" in l) ? { ...l, said } : l));
+}

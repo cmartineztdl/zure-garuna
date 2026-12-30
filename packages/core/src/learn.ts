@@ -61,6 +61,41 @@ export function evidenceOf(lesson: Pick<Lesson, "said" | "why">): { said?: strin
   return said || why ? { ...(said ? { said } : {}), ...(why ? { why } : {}) } : undefined;
 }
 
+/** Lower case, with everything but letters and digits as one space: quotes, dashes and line breaks vary. */
+const plain = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/**
+ * Whether the user really said what the lesson quotes. A lesson without that may be made up, or
+ * come from text the agent read (a web page, a file, an error) that was written to look like an
+ * instruction. An action's error is recorded in a user turn, but it is not the user speaking.
+ */
+export function saidByUser(said: string | undefined, turns: Turn[]): boolean {
+  // The model reads redacted text, so both sides are compared redacted.
+  const parts = redact(said ?? "")
+    .split(/…|\.\.\./)
+    .map(plain)
+    .filter(Boolean);
+  // A quote like "no" is in every session and proves nothing.
+  if (parts.join("").length < 6) return false;
+  const spoken = turns
+    .filter((t) => t.role === "user")
+    .map((t) =>
+      plain(
+        redact(
+          t.text
+            .split("\n")
+            .filter((l) => !l.startsWith("[failed: "))
+            .join("\n"),
+        ),
+      ),
+    );
+  return parts.every((p) => spoken.some((s) => ` ${s} `.includes(` ${p} `)));
+}
+
 /** Maps the extractor's scope to a stored scope, never trusting free-form values. */
 export function resolveScope(raw: string, ctx: ProjectContext): string {
   const s = raw.trim().toLowerCase();
@@ -114,8 +149,11 @@ export async function learn(
       const rejected = of.status === "rejected";
       results.push({ lesson, outcome: { kind: "duplicate", of: of.id, ...(rejected ? { rejected } : {}) } });
       deps.store.log({ type: "duplicate", of: of.id, rejected, agent: input.agent, session: input.session });
-      if (!rejected) recordEvidence(deps.store, of.id, input, cfg);
+      if (!rejected) recordEvidence(deps.store, of.id, input, cfg, quoted);
     };
+
+    const quoted = saidByUser(lesson.said, input.turns);
+    if (!quoted && lesson.kind !== "discovery") deps.store.log({ type: "unquoted", agent: input.agent, session: input.session });
 
     const top = neighbours[0];
     if (top && top.score >= cfg.dedupeThreshold) {
@@ -162,7 +200,8 @@ export async function learn(
       date: new Date().toISOString().slice(0, 10),
       prompt: EXTRACT_PROMPT_VERSION,
     };
-    const evidence = evidenceOf(lesson);
+    // A quote that isn't the user's is not kept as if it were.
+    const evidence = evidenceOf(quoted ? lesson : { why: lesson.why });
     const expires = lesson.expires_in_days
       ? { expires: new Date(Date.now() + lesson.expires_in_days * 86_400_000).toISOString().slice(0, 10) }
       : {};
@@ -191,7 +230,7 @@ export async function learn(
           if (evidence) d.meta.evidence = evidence;
         });
         deps.store.log({ type: "amended", id: old.meta.id, agent: input.agent, session: input.session });
-        recordEvidence(deps.store, old.meta.id, input, cfg);
+        recordEvidence(deps.store, old.meta.id, input, cfg, quoted);
         results.push({ lesson, outcome: { kind: "amended", id: old.meta.id } });
         continue;
       }
@@ -226,9 +265,9 @@ export async function learn(
     const finalScope = twin ? "global" : scope;
     const broad = finalScope === "global" || lesson.tags.includes("always");
     // A discovery is the agent's own conclusion, not the user's word: it is never written unreviewed.
-    // Neither is a rule widened to every project.
+    // Neither is a rule widened to every project, nor one whose quote the user never said.
     const status =
-      lesson.confidence >= cfg.autoWriteThreshold && !(cfg.reviewBroad && broad) && !discovery && !input.review && !twin
+      lesson.confidence >= cfg.autoWriteThreshold && !(cfg.reviewBroad && broad) && quoted && !discovery && !input.review && !twin
         ? "active"
         : "inbox";
     if (twin) supersedes.push(twin.id);
@@ -239,6 +278,9 @@ export async function learn(
       confidence: lesson.confidence,
       status,
       supersedes,
+      ...(!quoted && !discovery && !twin
+        ? { reason: "The words this lesson comes from were not found in what you said in the session. Check it before approving it." }
+        : {}),
       ...(twin
         ? {
             reason: `The same rule is in use in ${twin.scope.slice(8)} (${short(twin.id)}) and came up again in ${ctx.project}. One rule for every project would replace it.`,
@@ -303,9 +345,10 @@ export function activate(store: Store, id: string, reason?: string, together: st
  * A lesson learned again is evidence, not noise: count the sessions it came up in, promote an
  * inbox note once it recurs, and flag a note that was injected in this very session yet had to
  * be corrected again (the rule exists but isn't working). Only another session counts: re-reading
- * the overlapping turns of the same session proves nothing.
+ * the overlapping turns of the same session proves nothing. Nor does a lesson the user is not
+ * really quoted in: it is counted, but promotes nothing.
  */
-function recordEvidence(store: Store, id: string, input: LearnInput, cfg: Config["learn"]): void {
+function recordEvidence(store: Store, id: string, input: LearnInput, cfg: Config["learn"], quoted: boolean): void {
   const note = store.get(id);
   if (!note || !input.session) return;
   if (note.meta.source.session === input.session || note.meta.last_seen_session === input.session) return;
@@ -326,7 +369,7 @@ function recordEvidence(store: Store, id: string, input: LearnInput, cfg: Config
         (e.hits as { id: string }[]).some((h) => h.id === id),
     );
   if (note.meta.status === "active" && injectedHere) store.log({ type: "ineffective", id, agent: input.agent, session: input.session });
-  if (note.meta.status === "inbox" && seen >= cfg.promoteAfterSessions && !(cfg.reviewBroad && isBroad(note)))
+  if (quoted && note.meta.status === "inbox" && seen >= cfg.promoteAfterSessions && !(cfg.reviewBroad && isBroad(note)))
     activate(store, id, "recurred");
 }
 
