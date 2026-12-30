@@ -5,7 +5,7 @@ import { ConfigSchema } from "./config";
 import { curate, type CurateRule } from "./curate";
 import { Garuna } from "./engine";
 import { createLLM, generateSituations, type LLM, modelFor } from "./extract";
-import { addExamples } from "./learn";
+import { addExamples, addTranslations, textMark } from "./learn";
 import { triggerHit } from "./retrieve";
 import { Store } from "./store";
 import { GIVEN_MAX_AGE_MS, givenTo, pruneGiven, recordGiven } from "./sessions";
@@ -488,3 +488,34 @@ describe("when a rule comes up", () => {
     expect(store.get(mine.meta.id)!.meta).toMatchObject({ examples: ["Open the PR"], triggers: ["glab mr create"] });
   });
 });
+
+describe("rules found from prompts in another language", () => {
+  const translator = (answers: (string | null)[]): LLM => ({ name: "scripted", complete: async () => JSON.stringify({ texts: answers }) });
+
+  test("the translated text is matched and never given to the agent", async () => {
+    const config = ConfigSchema.parse({ storePath: tempDir(), retrieval: { minScore: 0.2, smallPoolMinScore: 0.2, calMin: 1 } });
+    const g = Garuna.open({ config, embedder: new FakeEmbedder(), llm: null });
+    const n = g.store.create({ body: "Run the suite with bun test, never jest.", scope: "global" });
+    expect(await g.inject({ prompt: "ejecuta las pruebas unitarias", cwd: tempDir(), agent: "claude-code" })).toBe("");
+    g.store.update(n.meta.id, (d) => void (d.meta.translations = { Spanish: { text: "Ejecuta las pruebas con bun test, nunca con jest." } }));
+    const block = await g.inject({ prompt: "ejecuta las pruebas unitarias", cwd: tempDir(), agent: "claude-code" });
+    expect(block).toContain("Run the suite with bun test");
+    expect(block).not.toContain("Ejecuta");
+  });
+
+  test("learning keeps a translation per language and renews it when the text changes", async () => {
+    const store = new Store(tempDir());
+    const a = store.create({ body: "Use bun test.", scope: "global" });
+    const b = store.create({ body: "Usa pnpm.", scope: "global" });
+    expect(await addTranslations({ store, llm: translator(["Usa bun test.", null]) }, ["Spanish"], [a.meta.id, b.meta.id], 0)).toBe(1);
+    expect(store.get(a.meta.id)!.meta.translations).toEqual({ Spanish: { text: "Usa bun test.", of: textMark("Use bun test.") } });
+    expect(store.get(b.meta.id)!.meta.translations).toEqual({ Spanish: { of: textMark("Usa pnpm.") } });
+    const idle: LLM = { name: "idle", complete: async () => { throw new Error("not needed"); } };
+    expect(await addTranslations({ store, llm: idle }, ["Spanish"], [a.meta.id, b.meta.id], 10)).toBe(0);
+    expect(store.events().some((e) => e.type === "translate-error")).toBe(false);
+    store.update(a.meta.id, (d) => void (d.body = "Use bun test, never jest."));
+    expect(await addTranslations({ store, llm: translator(["Usa bun test, nunca jest."]) }, ["Spanish"], [], 10)).toBe(1);
+    expect(store.get(a.meta.id)!.meta.translations!.Spanish!.text).toBe("Usa bun test, nunca jest.");
+  });
+});
+

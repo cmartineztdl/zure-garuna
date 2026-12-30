@@ -99,6 +99,7 @@ export const ConfigSchema = z.object({
        * stays in one language. "auto" writes each rule in the language the user used.
        */
       language: z.string().min(2).default("English"),
+      alsoIn: z.array(z.string().min(2)).default([]),
       /** Also keep what the agent found out the hard way (failed, then worked). Always reviewed first. */
       discoveries: z.boolean().default(true),
       maxTranscriptChars: z.number().int().default(60_000),

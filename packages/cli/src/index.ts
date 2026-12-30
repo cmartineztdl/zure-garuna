@@ -378,11 +378,18 @@ async function main(argv: string[]): Promise<void> {
       const g = Garuna.open();
       const missing = () => g.store.list().notes.filter((n) => ["active", "inbox"].includes(n.meta.status) && !n.meta.examples?.length).length;
       const before = missing();
-      if (!before) return out("Every active and inbox note has example prompts.");
-      out(`${before} notes without example prompts; asking the extractor…`);
-      const n = await g.backfillExamples();
+      if (!before) out("Every active and inbox note has example prompts.");
+      else {
+        out(`${before} notes without example prompts; asking the extractor…`);
+        const n = await g.backfillExamples();
+        out(`added examples to ${n} notes${missing() ? ` (${missing()} still missing: see the log)` : ""}`);
+      }
+      if (g.config.learn.alsoIn.length) {
+        out(`Keeping each rule's text in ${g.config.learn.alsoIn.join(", ")} too, to find it from prompts in that language…`);
+        out(`translated ${await g.backfillTranslations()} notes`);
+      }
       g.close();
-      return out(`added examples to ${n} notes${missing() ? ` (${missing()} still missing: see the log)` : ""}`);
+      return;
     }
 
     case "stats": {

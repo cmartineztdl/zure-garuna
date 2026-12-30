@@ -68,6 +68,7 @@ export function renderScreen(state: TuiState, notes: StoredNote[], cols: number,
   if (state.detail && items[state.cursor]) {
     const n = items[state.cursor]!;
     lines.push(...wrap(n.body, width).map((l) => "  " + l), "");
+    for (const [language, t] of Object.entries(n.meta.translations ?? {})) if (t.text) lines.push(c.stone(`  ${language} (to find it, never given to the agent)`), ...wrap(t.text, width).map((l) => "  " + l), "");
     const s = n.meta.source;
     const u = usage[n.meta.id];
     for (const [k, v] of [

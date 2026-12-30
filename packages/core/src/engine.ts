@@ -4,7 +4,7 @@ import { detectContext, scopesFor } from "./context";
 import { cosine, type Embedder, LocalEmbedder } from "./embed";
 import { createLLM, fixedLanguage, type LLM } from "./extract";
 import { type MatchParts, NoteIndex } from "./index-db";
-import { activate, addExamples, type LearnInput, type LearnResult, learn } from "./learn";
+import { activate, addExamples, addTranslations, type LearnInput, type LearnResult, learn } from "./learn";
 import { isDenied } from "./privacy";
 import { type Scored, countWords, explain, formatBlock, inject, triggerHit } from "./retrieve";
 import { isExpired, REJECT_REASONS, type RejectReason, type Status } from "./note";
@@ -246,6 +246,13 @@ export class Garuna {
     return n;
   }
 
+  async backfillTranslations(limit = Number.POSITIVE_INFINITY): Promise<number> {
+    if (!this.llm) throw new Error("no extractor configured: translations are written by the extractor model");
+    const n = await addTranslations({ store: this.store, llm: this.llm }, this.config.learn.alsoIn, [], limit);
+    await this.index.sync();
+    return n;
+  }
+
   /** inbox → active, applying any supersede the note proposed. */
   async approve(id: string): Promise<StoredNote> {
     activate(this.store, id);
@@ -285,6 +292,7 @@ export class Garuna {
       };
       if (typeof change.body === "string" && change.body.trim() && change.body.trim() !== n.body) {
         n.body = change.body.trim();
+        delete n.meta.translations;
         changed.push("body");
       }
       if (typeof change.scope === "string") set("scope", change.scope);

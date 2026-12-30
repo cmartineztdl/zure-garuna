@@ -1,11 +1,11 @@
 import type { Config } from "./config";
 import { detectContext, type ProjectContext, scopesFor } from "./context";
 import type { Embedder } from "./embed";
-import { amendRule, EXTRACT_PROMPT_VERSION, extractLessons, generateSituations, judge, type Lesson, type LLM, type TurnedDown } from "./extract";
+import { amendRule, EXTRACT_PROMPT_VERSION, extractLessons, generateSituations, judge, type Lesson, type LLM, translateRules, type TurnedDown } from "./extract";
 import { REJECT_REASON_TEXT, type RejectReason } from "./note";
 import type { NoteIndex } from "./index-db";
 import { redact } from "./privacy";
-import type { Store } from "./store";
+import type { Store, StoredNote } from "./store";
 import { renderWindows, type Turn } from "./transcript";
 
 export interface LearnInput {
@@ -203,6 +203,7 @@ export async function learn(
     const created = results.flatMap((r) => (r.outcome.kind === "created" && !keepExamples.has(r.outcome.id) ? [r.outcome.id] : []));
     await addExamples(deps, cfg, created);
   }
+  if (cfg.alsoIn.length) await addTranslations(deps, cfg.alsoIn, results.flatMap((r) => (r.outcome.kind === "created" ? [r.outcome.id] : [])), cfg.examples.backfillPerRun);
   await deps.index.sync();
   deps.store.log({
     type: "learned",
@@ -293,3 +294,35 @@ export async function addExamples(
   }
   return done;
 }
+
+export const textMark = (body: string) => Bun.hash(body).toString(36);
+
+export async function addTranslations(deps: { store: Store; llm: LLM }, languages: string[], ids: string[], backfill: number): Promise<number> {
+  let done = 0;
+  for (const language of languages) {
+    const stale = (n: StoredNote) => n.meta.translations?.[language]?.of !== textMark(n.body);
+    const others = deps.store
+      .list()
+      .notes.filter((n) => !ids.includes(n.meta.id) && ["active", "inbox"].includes(n.meta.status) && stale(n))
+      .slice(0, backfill)
+      .map((n) => n.meta.id);
+    const todo = [...ids, ...others].flatMap((id) => deps.store.get(id) ?? []).filter(stale);
+    for (let i = 0; i < todo.length; i += 20) {
+      const batch = todo.slice(i, i + 20);
+      try {
+        const texts = await translateRules(deps.llm, batch.map((n) => n.body), language);
+        batch.forEach((n, j) => {
+          deps.store.update(n.meta.id, (d) => {
+            d.meta.translations = { ...d.meta.translations, [language]: { ...(texts[j] ? { text: redact(texts[j]!) } : {}), of: textMark(n.body) } };
+          });
+          if (texts[j]) done++;
+        });
+      } catch (e) {
+        deps.store.log({ type: "translate-error", error: (e as Error).message });
+        return done;
+      }
+    }
+  }
+  return done;
+}
+

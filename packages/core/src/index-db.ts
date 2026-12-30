@@ -33,6 +33,7 @@ export interface MatchParts {
   examples?: string[];
   not?: string[];
   triggers?: string[];
+  translations?: Record<string, { text?: string; of?: string }>;
 }
 
 const clean = (xs?: string[]) => (xs ?? []).map((x) => x.trim()).filter(Boolean);
@@ -81,12 +82,14 @@ function calibrate(v: Float32Array, background: Float32Array[]): [number, number
 }
 
 type Extra = Pick<IndexedNote, "from" | "match" | "triggers">;
-const partsOf = (n: StoredNote): MatchParts => ({ body: n.body, when: n.meta.when, examples: n.meta.examples, not: n.meta.not, triggers: n.meta.triggers });
+const partsOf = (n: StoredNote): MatchParts => ({ body: n.body, when: n.meta.when, examples: n.meta.examples, not: n.meta.not, triggers: n.meta.triggers, translations: n.meta.translations });
+const translated = (p: MatchParts) => Object.values(p.translations ?? {});
+const translatedTexts = (p: MatchParts) => (p.when?.trim() ? [] : clean(translated(p).map((t) => t.text ?? "")));
 /** Texts embedded for matching, in order: rule text, `when`, examples. */
-const positives = (p: MatchParts) => [p.body, ...clean(p.when ? [p.when] : []), ...clean(p.examples)];
+const positives = (p: MatchParts) => [p.body, ...clean(p.when ? [p.when] : []), ...clean(p.examples), ...translatedTexts(p)];
 const extraOf = (p: MatchParts): Extra => {
   const when = p.when?.trim();
-  return { from: when ? 1 : 0, match: when || p.body, triggers: clean(p.triggers) };
+  return { from: when ? 1 : 0, match: [when || p.body, ...translatedTexts(p)].join("\n"), triggers: clean(p.triggers) };
 };
 
 /**
