@@ -40,7 +40,7 @@ describe("server security", () => {
 
   test("nothing served without the token gives it away, nor where the store is", async () => {
     const { g, call } = setup();
-    for (const path of ["/", "/inbox", "/icon.svg", "/api/health", "/api/notes"]) {
+    for (const path of ["/", "/inbox", "/app.js", "/icon.svg", "/api/health", "/api/notes"]) {
       const text = await (await call(path, { token: null })).text();
       expect(text).not.toContain(TOKEN);
       expect(text).not.toContain(g.config.storePath);
@@ -89,7 +89,7 @@ describe("server security", () => {
     const policy = a.headers.get("content-security-policy")!;
     const nonce = /script-src 'nonce-([^']+)'/.exec(policy)![1]!;
     const html = await a.text();
-    expect(html.match(/<script\b[^>]*>/g)).toEqual([`<script nonce="${nonce}">`]);
+    expect(html.match(/<script\b[^>]*>/g)).toEqual([`<script nonce="${nonce}" type="module" src="/app.js">`]);
     expect(policy).not.toMatch(/script-src[^;]*unsafe/);
     expect(html).not.toMatch(/<[^>]+\son[a-z]+=/i);
     expect(b.headers.get("content-security-policy")).not.toBe(policy);

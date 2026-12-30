@@ -13,6 +13,7 @@ import {
 } from "@zure-garuna/core";
 import { z } from "zod";
 import { err, json, Router } from "./router";
+import type { Hit, InboxAnswer, Link, Note, PulseAnswer, StatsAnswer, TidyAnswer, WhyRow } from "./wire";
 
 const text = z.string().trim().min(1);
 const texts = z.array(z.string());
@@ -50,7 +51,7 @@ const Why = z.object({
 });
 
 /** A note as the dashboard sees it: without where it is on disk. */
-function view(n: StoredNote) {
+function view(n: StoredNote): Note {
   const { path: _p, mtimeMs: _m, hash: _h, ...rest } = n;
   return rest;
 }
@@ -122,7 +123,7 @@ export function apiRoutes(g: Garuna, onShutdown?: () => void): Router {
   // Finding and explaining.
   r.post("/api/search", z.object({ query: z.string() }), async ({ body }) => {
     const hits = await g.search(body.query, { statuses: ["active", "inbox"], limit: 20 });
-    return { hits: hits.map((h) => ({ id: h.note.id, score: h.score })) };
+    return { hits: hits.map((h) => ({ id: h.note.id, score: h.score })) } satisfies { hits: Hit[] };
   });
   // How one rule scores for a prompt: the dashboard's "try a prompt". Nothing is logged.
   r.post("/api/why", Why, async ({ body }) => {
@@ -144,10 +145,10 @@ export function apiRoutes(g: Garuna, onShutdown?: () => void): Router {
         trigger: row.trigger,
         blocked: row.blocked === true,
       },
-    };
+    } satisfies { row: WhyRow | null };
   });
-  r.get("/api/links", async () => ({ links: await g.links() }));
-  r.get("/api/inbox", async () => ({ context: await g.inboxContext(), reasons: REJECT_REASON_TEXT }));
+  r.get("/api/links", async () => ({ links: await g.links() }) satisfies { links: Link[] });
+  r.get("/api/inbox", async () => ({ context: await g.inboxContext(), reasons: REJECT_REASON_TEXT }) satisfies InboxAnswer);
 
   // Upkeep.
   r.post("/api/tidy", async () => {
@@ -157,7 +158,7 @@ export function apiRoutes(g: Garuna, onShutdown?: () => void): Router {
       lapsed: res.lapsed.length,
       suggestions: res.suggestions.length,
       proposals: res.proposals.filter((p) => p.id).length,
-    };
+    } satisfies TidyAnswer;
   });
   r.post("/api/suggestions/dismiss", z.object({ id: z.string(), kind: z.enum(SUGGESTION_KINDS) }), ({ body }) => {
     dismissSuggestion(g.store, body.id, body.kind);
@@ -173,13 +174,15 @@ export function apiRoutes(g: Garuna, onShutdown?: () => void): Router {
     const fired = g.store
       .events(since)
       .filter((e) => e.type === "injected" && Date.parse(String(e.ts)) > since && Array.isArray(e.hits))
-      .flatMap((e) => (e.hits as { id: string }[]).map((hit) => ({ id: hit.id, ts: e.ts, agent: e.agent, via: e.via ?? "prompt" })));
-    return { now: Date.now(), fired };
+      .flatMap((e) =>
+        (e.hits as { id: string }[]).map((hit) => ({ id: hit.id, agent: String(e.agent ?? ""), via: String(e.via ?? "prompt") })),
+      );
+    return { now: Date.now(), fired } satisfies PulseAnswer;
   });
   r.get("/api/stats", ({ query }) => {
     const { notes, errors } = g.store.list();
     return {
-      byStatus: Object.fromEntries(STATUSES.map((s) => [s, notes.filter((n) => n.meta.status === s).length])),
+      byStatus: Object.fromEntries(STATUSES.map((s) => [s, notes.filter((n) => n.meta.status === s).length])) as StatsAnswer["byStatus"],
       scopes: [...new Set(notes.map((n) => n.meta.scope))].sort(),
       errors,
       storePath: g.config.storePath,
@@ -187,7 +190,7 @@ export function apiRoutes(g: Garuna, onShutdown?: () => void): Router {
       usage: computeStats(g.store, Number(query.get("days") ?? 30), Date.now(), g.config.costs),
       suggestions: readSuggestions(g.store),
       tidy: { auto: g.config.tidy.auto, at: g.store.getState<{ at: number }>("tidy-mark")?.at ?? null },
-    };
+    } satisfies StatsAnswer;
   });
   return r;
 }

@@ -15,11 +15,12 @@ const external = ["@huggingface/transformers"];
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, "bin"), { recursive: true });
-for (const [entry, name] of [
-  ["packages/cli/src/index.ts", "garuna.js"],
-  ["packages/adapter-opencode/src/plugin.ts", "opencode-plugin.js"],
+for (const [entry, naming, target] of [
+  ["packages/cli/src/index.ts", "garuna.js", "bun"],
+  ["packages/adapter-opencode/src/plugin.ts", "opencode-plugin.js", "bun"],
+  ["packages/web/src/dashboard/main.ts", "dashboard.js", "browser"],
 ] as const) {
-  const res = await Bun.build({ entrypoints: [join(root, entry)], outdir: join(out, "dist"), naming: name, target: "bun", external });
+  const res = await Bun.build({ entrypoints: [join(root, entry)], outdir: join(out, "dist"), naming, target, external });
   if (!res.success) {
     for (const l of res.logs) console.error(l);
     process.exit(1);

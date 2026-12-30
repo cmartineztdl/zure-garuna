@@ -22,7 +22,17 @@ export { REJECT_REASON_TEXT, REJECT_REASONS, STATUSES, type Status } from "./not
 export { isDenied } from "./privacy";
 export { contentStems } from "./retrieve";
 export { failSession, finishSession, staleSessions, type TrackedSession, trackSession } from "./sessions";
-export { computeStats, type NoteUsage, noteHistory, takeLearnedNotice, usageByNote } from "./stats";
-export { Store, type StoredNote } from "./store";
-export { dismissSuggestion, readSuggestions, SUGGESTION_KINDS, tidyDue } from "./tidy";
+export {
+  computeStats,
+  type DayUsage,
+  type LLMTotals,
+  type NoteUsage,
+  noteHistory,
+  type SessionUsage,
+  type Stats,
+  takeLearnedNotice,
+  usageByNote,
+} from "./stats";
+export { Store, type StoredNote, type StoreEvent } from "./store";
+export { dismissSuggestion, readSuggestions, SUGGESTION_KINDS, type Suggestion, tidyDue } from "./tidy";
 export { readClaudeTranscript, type Turn, toolSummary } from "./transcript";

@@ -52,6 +52,7 @@ try {
     if (!up) await Bun.sleep(100);
   }
   check("the server starts", up);
+  check("the dashboard's script is in the package", (await (await fetch(new URL("/app.js", url))).text()).includes("garuna.token"));
   check("the dashboard is in the package", (await (await fetch(url)).text()).includes("<title>Zure Garuna"));
   const token = readFileSync(join(dir, "store", ".token"), "utf8").trim();
   const api = (path: string, init: RequestInit = {}) => fetch(url + path, { ...init, headers: { "x-garuna-token": token } });
