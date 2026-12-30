@@ -122,6 +122,9 @@ describe("memory at action time", () => {
     const read = await word.injectAction({ tool: "Bash", input: { command: "tracker view BILL-12" }, cwd, agent: "claude-code", session: "s" });
     expect(read.block).toContain("billing board");
     expect(read.hold).toBe(false);
+    const about = await g.injectAction({ tool: "mcp__docs__edit_page", input: { text: "The page explains that git commit is held once" }, cwd, agent: "claude-code", session: "other" });
+    expect(about.block).toContain("several commits");
+    expect(about.hold).toBe(false);
     const off = engine(null, { actions: { holdOnTrigger: false } });
     const m = off.store.create({ body: "Split the work into several commits grouped by change.", scope: "global" });
     off.store.update(m.meta.id, (d) => void (d.meta.triggers = ["git commit"]));

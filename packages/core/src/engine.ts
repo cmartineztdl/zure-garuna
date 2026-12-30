@@ -6,7 +6,7 @@ import { createLLM, fixedLanguage, type LLM } from "./extract";
 import { type MatchParts, NoteIndex } from "./index-db";
 import { activate, addExamples, type LearnInput, type LearnResult, learn } from "./learn";
 import { isDenied } from "./privacy";
-import { type Scored, countWords, explain, formatBlock, inject } from "./retrieve";
+import { type Scored, countWords, explain, formatBlock, inject, triggerHit } from "./retrieve";
 import { isExpired, REJECT_REASONS, type RejectReason, type Status } from "./note";
 import { forgetGiven, givenTo, pruneGiven, recordGiven } from "./sessions";
 import { Store, type StoredNote } from "./store";
@@ -157,7 +157,7 @@ export class Garuna {
       { ...this.config.retrieval, calMin: this.config.actions.calMin, lexWeight: this.config.actions.lexWeight },
     );
     if (sid && items.length) recordGiven(this.store, sid, [...seen, ...items.map((r) => r.id)]);
-    const hold = block !== "" && (holdsTool(input.tool, this.config.actions.hold) || (this.config.actions.holdOnTrigger && items.some((r) => r.trigger !== undefined && isCommand(r.trigger))));
+    const hold = block !== "" && (holdsTool(input.tool, this.config.actions.hold) || (this.config.actions.holdOnTrigger && items.some((r) => r.trigger !== undefined && isCommand(r.trigger) && triggerHit([r.trigger], actionTriggerText(input.tool, input.input)) !== undefined)));
     return { block, hold, notice: hold ? `${HOLD_NOTICE}\n${block}` : "" };
   }
 
