@@ -45,7 +45,11 @@ export function failSession(store: Store, agent: string, session: string): void 
  * Sessions of `agent` idle for at least `idleMs` (by transcript mtime when there is one),
  * excluding `exclude`. Records that are too old or whose transcript is gone are dropped.
  */
-export function staleSessions(store: Store, agent: string, opts: { idleMs: number; exclude?: string; limit?: number; now?: number }): TrackedSession[] {
+export function staleSessions(
+  store: Store,
+  agent: string,
+  opts: { idleMs: number; exclude?: string; limit?: number; now?: number },
+): TrackedSession[] {
   const now = opts.now ?? Date.now();
   const out: TrackedSession[] = [];
   for (const { value: s } of store.listState<TrackedSession>(`${PREFIX}${agent}-`)) {

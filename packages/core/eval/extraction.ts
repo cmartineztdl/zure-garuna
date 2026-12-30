@@ -16,10 +16,34 @@ const threshold = cfg.learn.autoWriteThreshold;
 const matches = (l: Lesson, must: string[]) => must.every((m) => l.text.toLowerCase().includes(m.toLowerCase()));
 const scopeOk = (l: Lesson, want: string) => want === "any" || l.scope.toLowerCase().startsWith(want);
 
-let tp = 0, fp = 0, fn = 0, scopeHits = 0, noiseRuns = 0, leaks = 0, alwaysHits = 0, alwaysWanted = 0;
-let autoTotal = 0, autoGood = 0, kindHits = 0, kindWanted = 0, expiryHits = 0, expiryWanted = 0, strayKinds = 0, langHits = 0, langWanted = 0;
-let withWhy = 0, withSaid = 0, saidWanted = 0, verbatim = 0;
-const norm = (t: string) => t.toLowerCase().replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, " ").replace(/^["'… .]+|["'… .]+$/g, "");
+let tp = 0,
+  fp = 0,
+  fn = 0,
+  scopeHits = 0,
+  noiseRuns = 0,
+  leaks = 0,
+  alwaysHits = 0,
+  alwaysWanted = 0;
+let autoTotal = 0,
+  autoGood = 0,
+  kindHits = 0,
+  kindWanted = 0,
+  expiryHits = 0,
+  expiryWanted = 0,
+  strayKinds = 0,
+  langHits = 0,
+  langWanted = 0;
+let withWhy = 0,
+  withSaid = 0,
+  saidWanted = 0,
+  verbatim = 0;
+const norm = (t: string) =>
+  t
+    .toLowerCase()
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/\s+/g, " ")
+    .replace(/^["'… .]+|["'… .]+$/g, "");
 const notes: string[] = [];
 
 for (const c of CASES) {
@@ -50,10 +74,21 @@ for (const c of CASES) {
       else notes.push(`- ${c.name} run ${i + 1}: no "why"`);
       if (exp.kind !== "discovery") {
         saidWanted++;
-        const spoken = norm(c.turns.filter((t) => t.role === "user").map((t) => t.text).join(" "));
+        const spoken = norm(
+          c.turns
+            .filter((t) => t.role === "user")
+            .map((t) => t.text)
+            .join(" "),
+        );
         if (got.said?.trim()) {
           withSaid++;
-          if (norm(got.said).split(/\s*(?:…|\.\.\.)\s*/).filter(Boolean).every((part) => spoken.includes(part))) verbatim++;
+          if (
+            norm(got.said)
+              .split(/\s*(?:…|\.\.\.)\s*/)
+              .filter(Boolean)
+              .every((part) => spoken.includes(part))
+          )
+            verbatim++;
           else notes.push(`- ${c.name} run ${i + 1}: quote not in the session: "${got.said}"`);
         } else notes.push(`- ${c.name} run ${i + 1}: no "said"`);
       }
@@ -71,7 +106,8 @@ for (const c of CASES) {
         expiryWanted++;
         if (lessons[idx]!.expires_in_days) expiryHits++;
         else notes.push(`- ${c.name} run ${i + 1}: no expiry on a temporary rule`);
-      } else if (lessons[idx]!.expires_in_days) notes.push(`- ${c.name} run ${i + 1}: unexpected expiry (${lessons[idx]!.expires_in_days} days)`);
+      } else if (lessons[idx]!.expires_in_days)
+        notes.push(`- ${c.name} run ${i + 1}: unexpected expiry (${lessons[idx]!.expires_in_days} days)`);
       if (c.spanish) {
         langWanted++;
         // The session was in Spanish; the rule must come out in the configured language.

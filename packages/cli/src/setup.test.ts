@@ -14,7 +14,12 @@ afterEach(() => {
 
 function sandbox(found: string[], answers: Record<string, boolean> = {}, language?: string) {
   const dir = tempDir();
-  Object.assign(process.env, { GARUNA_CONFIG: join(dir, "config.json"), GARUNA_STORE: join(dir, "store"), CLAUDE_CONFIG_DIR: join(dir, "claude"), XDG_CONFIG_HOME: join(dir, "xdg") });
+  Object.assign(process.env, {
+    GARUNA_CONFIG: join(dir, "config.json"),
+    GARUNA_STORE: join(dir, "store"),
+    CLAUDE_CONFIG_DIR: join(dir, "claude"),
+    XDG_CONFIG_HOME: join(dir, "xdg"),
+  });
   mkdirSync(join(dir, "claude"), { recursive: true });
   const lines: string[] = [];
   const asked: string[] = [];
@@ -39,7 +44,15 @@ function sandbox(found: string[], answers: Record<string, boolean> = {}, languag
     },
     doctor: async ({ skipModel }) => [`doctor skipModel=${skipModel}`],
   };
-  return { dir, io, lines, asked, warmed: () => warmed, settings: join(dir, "claude", "settings.json"), plugin: join(dir, "xdg", "opencode", "plugins", "zure-garuna.ts") };
+  return {
+    dir,
+    io,
+    lines,
+    asked,
+    warmed: () => warmed,
+    settings: join(dir, "claude", "settings.json"),
+    plugin: join(dir, "xdg", "opencode", "plugins", "zure-garuna.ts"),
+  };
 }
 
 test("connects the agents it finds, loads the model, and is safe to repeat", async () => {

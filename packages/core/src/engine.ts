@@ -128,9 +128,20 @@ export class Garuna {
     if (!note) return null;
     await this.index.sync();
     const scopes = [...new Set(["global", note.meta.scope])];
-    const parts: MatchParts = { body: note.body, when: note.meta.when, examples: note.meta.examples, not: note.meta.not, triggers: note.meta.triggers, ...draft };
+    const parts: MatchParts = {
+      body: note.body,
+      when: note.meta.when,
+      examples: note.meta.examples,
+      not: note.meta.not,
+      triggers: note.meta.triggers,
+      ...draft,
+    };
     const override = await this.index.build({ id: note.meta.id, scope: note.meta.scope, status: "active", tags: note.meta.tags }, parts);
-    return (await explain(prompt, scopes, this, this.config.retrieval, Number.POSITIVE_INFINITY, { override })).find((r) => r.id === note.meta.id) ?? null;
+    return (
+      (await explain(prompt, scopes, this, this.config.retrieval, Number.POSITIVE_INFINITY, { override })).find(
+        (r) => r.id === note.meta.id,
+      ) ?? null
+    );
   }
 
   /**
@@ -153,11 +164,28 @@ export class Garuna {
       text,
       scopesFor(ctx),
       this,
-      { agent: input.agent, session: sid, exclude: seen, via: "action", tool: input.tool.slice(0, 80), project: ctx.project, also: actionTriggerText(input.tool, input.input) },
+      {
+        agent: input.agent,
+        session: sid,
+        exclude: seen,
+        via: "action",
+        tool: input.tool.slice(0, 80),
+        project: ctx.project,
+        also: actionTriggerText(input.tool, input.input),
+      },
       { ...this.config.retrieval, calMin: this.config.actions.calMin, lexWeight: this.config.actions.lexWeight },
     );
     if (sid && items.length) recordGiven(this.store, sid, [...seen, ...items.map((r) => r.id)]);
-    const hold = block !== "" && (holdsTool(input.tool, this.config.actions.hold) || (this.config.actions.holdOnTrigger && items.some((r) => r.trigger !== undefined && isCommand(r.trigger) && triggerHit([r.trigger], actionTriggerText(input.tool, input.input)) !== undefined)));
+    const hold =
+      block !== "" &&
+      (holdsTool(input.tool, this.config.actions.hold) ||
+        (this.config.actions.holdOnTrigger &&
+          items.some(
+            (r) =>
+              r.trigger !== undefined &&
+              isCommand(r.trigger) &&
+              triggerHit([r.trigger], actionTriggerText(input.tool, input.input)) !== undefined,
+          )));
     return { block, hold, notice: hold ? `${HOLD_NOTICE}\n${block}` : "" };
   }
 
@@ -180,7 +208,11 @@ export class Garuna {
     if (isDenied(cwd, this.config.privacy.denylist)) return "";
     pruneGiven(this.store);
     const scopes = new Set(scopesFor(detectContext(cwd)));
-    const notes = this.store.list().notes.filter((n) => n.meta.status === "active" && n.meta.tags.includes(ALWAYS_TAG) && scopes.has(n.meta.scope) && !isExpired(n.meta));
+    const notes = this.store
+      .list()
+      .notes.filter(
+        (n) => n.meta.status === "active" && n.meta.tags.includes(ALWAYS_TAG) && scopes.has(n.meta.scope) && !isExpired(n.meta),
+      );
     // Logged once per session and process, so the dashboards can count always-rules too.
     const key = `${who?.agent}:${who?.session}`;
     const block = formatBlock(
@@ -190,7 +222,15 @@ export class Garuna {
     );
     if (who && notes.length && !this.alwaysLogged.has(key)) {
       this.alwaysLogged.set(key, true);
-      this.store.log({ type: "injected", via: "session", agent: who.agent, session: who.session, hits: notes.map((n) => ({ id: n.meta.id, score: 1 })), chars: block.length, words: countWords(block) });
+      this.store.log({
+        type: "injected",
+        via: "session",
+        agent: who.agent,
+        session: who.session,
+        hits: notes.map((n) => ({ id: n.meta.id, score: 1 })),
+        chars: block.length,
+        words: countWords(block),
+      });
     }
     return block;
   }
@@ -199,7 +239,12 @@ export class Garuna {
     if (!this.config.learn.enabled) return { skipped: "learning disabled", lessons: [] };
     if (isDenied(input.cwd, this.config.privacy.denylist)) return { skipped: "denylisted directory", lessons: [] };
     if (!this.llm) return { skipped: "no extractor configured", lessons: [] };
-    return learn(input, { store: this.store, index: this.index, embedder: this.embedder, llm: this.llm }, this.config.learn, this.config.privacy);
+    return learn(
+      input,
+      { store: this.store, index: this.index, embedder: this.embedder, llm: this.llm },
+      this.config.learn,
+      this.config.privacy,
+    );
   }
 
   /**
@@ -241,7 +286,11 @@ export class Garuna {
   /** Writes example prompts on active/inbox notes that have none (all of them, or up to `limit`). */
   async backfillExamples(limit = Number.POSITIVE_INFINITY): Promise<number> {
     if (!this.llm) throw new Error("no extractor configured: examples are written by the extractor model");
-    const n = await addExamples({ store: this.store, llm: this.llm }, { examples: { ...this.config.learn.examples, backfillPerRun: limit } }, []);
+    const n = await addExamples(
+      { store: this.store, llm: this.llm },
+      { examples: { ...this.config.learn.examples, backfillPerRun: limit } },
+      [],
+    );
     await this.index.sync();
     return n;
   }
@@ -263,7 +312,13 @@ export class Garuna {
   async approveTogether(ids: string[]): Promise<StoredNote[]> {
     const notes = [...new Set(ids)].map((id) => this.store.get(id) ?? fail(`note not found: ${id}`));
     if (notes.some((n) => n.meta.status !== "inbox")) throw new Error("only lessons waiting in the inbox can be approved");
-    for (const n of notes) activate(this.store, n.meta.id, undefined, notes.map((x) => x.meta.id));
+    for (const n of notes)
+      activate(
+        this.store,
+        n.meta.id,
+        undefined,
+        notes.map((x) => x.meta.id),
+      );
     await this.index.sync();
     return notes.map((n) => this.store.get(n.meta.id)!);
   }
@@ -273,7 +328,8 @@ export class Garuna {
    * shown to the extractor, so the same kind of lesson stops being proposed.
    */
   async reject(id: string, reason?: string): Promise<StoredNote> {
-    if (reason !== undefined && !(REJECT_REASONS as readonly string[]).includes(reason)) throw new Error(`unknown reason "${reason}": use ${REJECT_REASONS.join(", ")}`);
+    if (reason !== undefined && !(REJECT_REASONS as readonly string[]).includes(reason))
+      throw new Error(`unknown reason "${reason}": use ${REJECT_REASONS.join(", ")}`);
     if (!this.store.get(id)) throw new Error(`note not found: ${id}`);
     if (reason) this.store.update(id, (d) => void (d.meta.rejected_reason = reason as RejectReason));
     const n = this.store.setStatus(id, "rejected", reason ? { why: reason } : {});
@@ -304,9 +360,14 @@ export class Garuna {
         changed.push("body");
       }
       if (typeof change.scope === "string") set("scope", change.scope);
-      if (change.tags) set("tags", list(change.tags).map((t) => t.toLowerCase()));
+      if (change.tags)
+        set(
+          "tags",
+          list(change.tags).map((t) => t.toLowerCase()),
+        );
       if (typeof change.when === "string") set("when", change.when.trim().slice(0, 300) || undefined);
-      for (const k of ["examples", "not", "triggers"] as const) if (change[k]) set(k, list(change[k]!).length ? list(change[k]!) : undefined);
+      for (const k of ["examples", "not", "triggers"] as const)
+        if (change[k]) set(k, list(change[k]!).length ? list(change[k]!) : undefined);
     });
     if (changed.length) this.store.log({ type: "edited", id, via, changed, ...(cur.meta.status === "inbox" ? { inbox: true } : {}) });
     await this.index.sync();
@@ -318,7 +379,18 @@ export class Garuna {
    * rules in use that say nearly the same, the other waiting lessons about it, and the closest
    * lesson that was turned down, with why. Closeness is of rule text, as for duplicates.
    */
-  async inboxContext(near = RELATED): Promise<Record<string, { active: { id: string; score: number }[]; inbox: { id: string; score: number }[]; rejected?: { id: string; score: number; reason?: string } }>> {
+  async inboxContext(
+    near = RELATED,
+  ): Promise<
+    Record<
+      string,
+      {
+        active: { id: string; score: number }[];
+        inbox: { id: string; score: number }[];
+        rejected?: { id: string; score: number; reason?: string };
+      }
+    >
+  > {
     await this.index.sync();
     const scopes = [...new Set(this.store.list().notes.map((n) => n.meta.scope))];
     const waiting = this.index.candidates(scopes, ["inbox"]);
@@ -331,7 +403,11 @@ export class Garuna {
           .slice(0, 3)
           .map((x) => ({ id: x.note.id, score: Math.round(x.score * 1000) / 1000 }));
       const [turned] = close(["rejected"]);
-      out[n.id] = { active: close(["active"]), inbox: close(["inbox"]), ...(turned ? { rejected: { ...turned, reason: this.store.get(turned.id)?.meta.rejected_reason } } : {}) };
+      out[n.id] = {
+        active: close(["active"]),
+        inbox: close(["inbox"]),
+        ...(turned ? { rejected: { ...turned, reason: this.store.get(turned.id)?.meta.rejected_reason } } : {}),
+      };
     }
     return out;
   }
@@ -340,7 +416,11 @@ export class Garuna {
   async proposeCombined(ids: string[]): Promise<string> {
     if (!this.llm) throw new Error("proposing a rule needs the extractor model");
     const notes = ids.map((id) => this.store.get(id) ?? fail(`note not found: ${id}`));
-    return proposeCombined(this.llm, notes.map((n) => n.body), this.config.learn.language);
+    return proposeCombined(
+      this.llm,
+      notes.map((n) => n.body),
+      this.config.learn.language,
+    );
   }
 
   /**
@@ -353,7 +433,8 @@ export class Garuna {
     let result: StoredNote;
     if ("keep" in choice) {
       result = notes.find((n) => n.meta.id === choice.keep) ?? fail("the note to keep is not one of them");
-      for (const n of notes) if (n.meta.id !== choice.keep) this.store.setStatus(n.meta.id, "archived", { reason: "another rule covers it", by: choice.keep });
+      for (const n of notes)
+        if (n.meta.id !== choice.keep) this.store.setStatus(n.meta.id, "archived", { reason: "another rule covers it", by: choice.keep });
     } else {
       const text = choice.text.trim();
       if (text.length < 3) throw new Error("the rule is empty");
@@ -372,9 +453,15 @@ export class Garuna {
           if (examples.length) d.meta.examples = examples;
           if (triggers.length) d.meta.triggers = triggers;
         });
-      this.store.supersede(result.meta.id, notes.map((n) => n.meta.id));
+      this.store.supersede(
+        result.meta.id,
+        notes.map((n) => n.meta.id),
+      );
     }
-    clearSuggestions(this.store, notes.map((n) => n.meta.id));
+    clearSuggestions(
+      this.store,
+      notes.map((n) => n.meta.id),
+    );
     await this.index.sync();
     return this.store.get(result.meta.id)!;
   }
@@ -416,12 +503,20 @@ export class Garuna {
     const notes = this.index.candidates(scopes, ["active"]).slice(0, opts.max ?? 400);
     const k = opts.k ?? 3;
     const strong = opts.strong ?? 0.9;
-    const near = notes.map((n, i) => notes.flatMap((m, j) => (i === j ? [] : [{ j, score: cosine(n.vector, m.vector) }])).sort((x, y) => y.score - x.score).slice(0, k));
+    const near = notes.map((n, i) =>
+      notes
+        .flatMap((m, j) => (i === j ? [] : [{ j, score: cosine(n.vector, m.vector) }]))
+        .sort((x, y) => y.score - x.score)
+        .slice(0, k),
+    );
     const out: { a: string; b: string; score: number }[] = [];
     near.forEach((list, i) => {
       for (const { j, score } of list) {
         const mutual = near[j]!.some((x) => x.j === i);
-        if ((mutual || score >= strong) && !out.some((l) => (l.a === notes[j]!.id && l.b === notes[i]!.id) || (l.a === notes[i]!.id && l.b === notes[j]!.id)))
+        if (
+          (mutual || score >= strong) &&
+          !out.some((l) => (l.a === notes[j]!.id && l.b === notes[i]!.id) || (l.a === notes[i]!.id && l.b === notes[j]!.id))
+        )
           out.push({ a: notes[i]!.id, b: notes[j]!.id, score: Math.round(score * 1000) / 1000 });
       }
     });
@@ -433,9 +528,7 @@ export class Garuna {
     await this.index.sync();
     const [q] = await this.embedder.embed([query], "query");
     const all = this.store.list().notes.map((n) => n.meta.scope);
-    return this.index
-      .nearest(q!, [...new Set(all)], opts.statuses ?? ["active", "inbox"])
-      .slice(0, opts.limit ?? 10);
+    return this.index.nearest(q!, [...new Set(all)], opts.statuses ?? ["active", "inbox"]).slice(0, opts.limit ?? 10);
   }
 
   close(): void {

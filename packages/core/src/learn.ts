@@ -1,7 +1,17 @@
 import type { Config } from "./config";
 import { detectContext, type ProjectContext, scopesFor } from "./context";
 import type { Embedder } from "./embed";
-import { amendRule, EXTRACT_PROMPT_VERSION, extractLessons, generateSituations, judge, type Lesson, type LLM, translateRules, type TurnedDown } from "./extract";
+import {
+  amendRule,
+  EXTRACT_PROMPT_VERSION,
+  extractLessons,
+  generateSituations,
+  judge,
+  type Lesson,
+  type LLM,
+  translateRules,
+  type TurnedDown,
+} from "./extract";
 import { REJECT_REASON_TEXT, type RejectReason } from "./note";
 import type { NoteIndex } from "./index-db";
 import { redact } from "./privacy";
@@ -46,7 +56,8 @@ const clip = (v: string | undefined, max: number) => redact((v ?? "").replace(/\
 
 /** What the extractor said the lesson comes from, redacted and cut to size; undefined when it gave nothing. */
 export function evidenceOf(lesson: Pick<Lesson, "said" | "why">): { said?: string; why?: string } | undefined {
-  const said = clip(lesson.said, 300), why = clip(lesson.why, 300);
+  const said = clip(lesson.said, 300),
+    why = clip(lesson.why, 300);
   return said || why ? { ...(said ? { said } : {}), ...(why ? { why } : {}) } : undefined;
 }
 
@@ -66,7 +77,9 @@ export async function learn(
   privacy: Config["privacy"],
 ): Promise<LearnResult> {
   // A turn made only of "[failed: …]" lines is an action's error, not the user speaking.
-  const userTurns = input.turns.filter((t) => t.role === "user" && t.text.split("\n").some((l) => l.trim() && !l.startsWith("[failed: "))).length;
+  const userTurns = input.turns.filter(
+    (t) => t.role === "user" && t.text.split("\n").some((l) => l.trim() && !l.startsWith("[failed: ")),
+  ).length;
   if (userTurns < cfg.minUserMessages) return { skipped: `only ${userTurns} user messages`, lessons: [] };
 
   const ctx = detectContext(input.cwd);
@@ -74,7 +87,14 @@ export async function learn(
   if (dropped) deps.store.log({ type: "learn-truncated", agent: input.agent, session: input.session, droppedWindows: dropped });
   const lessons: Lesson[] = [];
   const declined = turnedDown(deps.store, cfg.feedbackExamples);
-  for (const w of windows) lessons.push(...(await extractLessons(deps.llm, privacy.redact ? redact(w) : w, ctx, { discoveries: cfg.discoveries, language: cfg.language, turnedDown: declined })));
+  for (const w of windows)
+    lessons.push(
+      ...(await extractLessons(deps.llm, privacy.redact ? redact(w) : w, ctx, {
+        discoveries: cfg.discoveries,
+        language: cfg.language,
+        turnedDown: declined,
+      })),
+    );
 
   // Duplicates are looked for in every scope visible here, not only the lesson's own:
   // the same rule must not exist as both global and project.
@@ -108,27 +128,51 @@ export async function learn(
     // The same rule in use in another project (a session that moved between repositories, or a
     // habit of the user's that isn't about one repo). Those scopes aren't visible from here, so
     // the search above can't see it and the rule used to be written once per project.
-    const others = scope === "global" || scope.startsWith("project:") ? [...new Set(deps.store.list().notes.map((n) => n.meta.scope))].filter((s) => s.startsWith("project:") && s !== scope && !visible.includes(s)) : [];
+    const others =
+      scope === "global" || scope.startsWith("project:")
+        ? [...new Set(deps.store.list().notes.map((n) => n.meta.scope))].filter(
+            (s) => s.startsWith("project:") && s !== scope && !visible.includes(s),
+          )
+        : [];
     const far = discovery ? undefined : deps.index.nearest(vec!, others, ["active"])[0];
     const elsewhere = far && far.score >= cfg.conflictThreshold ? far : undefined;
-    const relations = await judge(deps.llm, lesson.text, [...close, ...(elsewhere ? [elsewhere] : [])].map((n) => n.note.body));
+    const relations = await judge(
+      deps.llm,
+      lesson.text,
+      [...close, ...(elsewhere ? [elsewhere] : [])].map((n) => n.note.body),
+    );
     const dupIdx = relations.slice(0, close.length).indexOf("duplicate");
     if (dupIdx >= 0) {
       duplicate(close[dupIdx]!.note);
       continue;
     }
-    const twin = elsewhere && (elsewhere.score >= cfg.dedupeThreshold || relations[close.length] === "duplicate") ? elsewhere.note : undefined;
+    const twin =
+      elsewhere && (elsewhere.score >= cfg.dedupeThreshold || relations[close.length] === "duplicate") ? elsewhere.note : undefined;
     // Only a rule in the same scope is replaced: a project exception must not retire a global rule.
-    const supersedes = close.filter((n, i) => relations[i] === "contradicts" && n.note.status === "active" && n.note.scope === scope).map((n) => n.note.id);
-    const conflicts = close.filter((n, i) => relations[i] === "contradicts" && n.note.status === "active" && n.note.scope !== scope).map((n) => n.note.id);
-    const source = { agent: input.agent, session: input.session, project: ctx.project, date: new Date().toISOString().slice(0, 10), prompt: EXTRACT_PROMPT_VERSION };
+    const supersedes = close
+      .filter((n, i) => relations[i] === "contradicts" && n.note.status === "active" && n.note.scope === scope)
+      .map((n) => n.note.id);
+    const conflicts = close
+      .filter((n, i) => relations[i] === "contradicts" && n.note.status === "active" && n.note.scope !== scope)
+      .map((n) => n.note.id);
+    const source = {
+      agent: input.agent,
+      session: input.session,
+      project: ctx.project,
+      date: new Date().toISOString().slice(0, 10),
+      prompt: EXTRACT_PROMPT_VERSION,
+    };
     const evidence = evidenceOf(lesson);
-    const expires = lesson.expires_in_days ? { expires: new Date(Date.now() + lesson.expires_in_days * 86_400_000).toISOString().slice(0, 10) } : {};
+    const expires = lesson.expires_in_days
+      ? { expires: new Date(Date.now() + lesson.expires_in_days * 86_400_000).toISOString().slice(0, 10) }
+      : {};
 
     // A lesson that adds to a rule already there (a detail, an exception) belongs in that rule:
     // written as a second note, the two drift apart and both have to be kept up. So the rule is
     // proposed again with the addition, and approving it retires the old wording.
-    const refined = twin ? undefined : close.find((n, i) => relations[i] === "refines" && n.note.scope === scope && n.note.status !== "rejected")?.note;
+    const refined = twin
+      ? undefined
+      : close.find((n, i) => relations[i] === "refines" && n.note.scope === scope && n.note.status !== "rejected")?.note;
     const old = refined && deps.store.get(refined.id);
     if (old) {
       let text = "";
@@ -167,10 +211,14 @@ export async function learn(
         });
         // The situations stay the same: what the rule is matched with carries over.
         deps.store.update(note.meta.id, (d) => {
-          for (const k of ["examples", "when", "not", "triggers"] as const) if (old.meta[k] !== undefined) (d.meta as Record<string, unknown>)[k] = old.meta[k];
+          for (const k of ["examples", "when", "not", "triggers"] as const)
+            if (old.meta[k] !== undefined) (d.meta as Record<string, unknown>)[k] = old.meta[k];
         });
         if (old.meta.examples?.length) keepExamples.add(note.meta.id);
-        results.push({ lesson, outcome: { kind: "created", id: note.meta.id, status: "inbox", supersedes: note.meta.supersedes, amends: old.meta.id } });
+        results.push({
+          lesson,
+          outcome: { kind: "created", id: note.meta.id, status: "inbox", supersedes: note.meta.supersedes, amends: old.meta.id },
+        });
         continue;
       }
     }
@@ -179,7 +227,10 @@ export async function learn(
     const broad = finalScope === "global" || lesson.tags.includes("always");
     // A discovery is the agent's own conclusion, not the user's word: it is never written unreviewed.
     // Neither is a rule widened to every project.
-    const status = lesson.confidence >= cfg.autoWriteThreshold && !(cfg.reviewBroad && broad) && !discovery && !input.review && !twin ? "active" : "inbox";
+    const status =
+      lesson.confidence >= cfg.autoWriteThreshold && !(cfg.reviewBroad && broad) && !discovery && !input.review && !twin
+        ? "active"
+        : "inbox";
     if (twin) supersedes.push(twin.id);
     const note = deps.store.create({
       body: redact(lesson.text),
@@ -188,7 +239,11 @@ export async function learn(
       confidence: lesson.confidence,
       status,
       supersedes,
-      ...(twin ? { reason: `The same rule is in use in ${twin.scope.slice(8)} (${short(twin.id)}) and came up again in ${ctx.project}. One rule for every project would replace it.` } : {}),
+      ...(twin
+        ? {
+            reason: `The same rule is in use in ${twin.scope.slice(8)} (${short(twin.id)}) and came up again in ${ctx.project}. One rule for every project would replace it.`,
+          }
+        : {}),
       ...(discovery ? { kind: "discovery" as const } : {}),
       ...expires,
       evidence,
@@ -203,7 +258,13 @@ export async function learn(
     const created = results.flatMap((r) => (r.outcome.kind === "created" && !keepExamples.has(r.outcome.id) ? [r.outcome.id] : []));
     await addExamples(deps, cfg, created);
   }
-  if (cfg.alsoIn.length) await addTranslations(deps, cfg.alsoIn, results.flatMap((r) => (r.outcome.kind === "created" ? [r.outcome.id] : [])), cfg.examples.backfillPerRun);
+  if (cfg.alsoIn.length)
+    await addTranslations(
+      deps,
+      cfg.alsoIn,
+      results.flatMap((r) => (r.outcome.kind === "created" ? [r.outcome.id] : [])),
+      cfg.examples.backfillPerRun,
+    );
   await deps.index.sync();
   deps.store.log({
     type: "learned",
@@ -229,7 +290,12 @@ export function activate(store: Store, id: string, reason?: string, together: st
   // Another proposal that would replace one of the same rules was written against wording that
   // is gone now: approved later, it would sit next to this rule instead of replacing anything.
   for (const other of store.list().notes)
-    if (other.meta.status === "inbox" && other.meta.id !== id && !together.includes(other.meta.id) && other.meta.supersedes.some((t) => targets.includes(t)))
+    if (
+      other.meta.status === "inbox" &&
+      other.meta.id !== id &&
+      !together.includes(other.meta.id) &&
+      other.meta.supersedes.some((t) => targets.includes(t))
+    )
       store.setStatus(other.meta.id, "archived", { reason: "outdated", by: id });
 }
 
@@ -252,9 +318,16 @@ function recordEvidence(store: Store, id: string, input: LearnInput, cfg: Config
   const createdAt = Date.parse(note.meta.created);
   const injectedHere = store
     .events(createdAt)
-    .some((e) => e.type === "injected" && e.session === input.session && Array.isArray(e.hits) && (e.hits as { id: string }[]).some((h) => h.id === id));
+    .some(
+      (e) =>
+        e.type === "injected" &&
+        e.session === input.session &&
+        Array.isArray(e.hits) &&
+        (e.hits as { id: string }[]).some((h) => h.id === id),
+    );
   if (note.meta.status === "active" && injectedHere) store.log({ type: "ineffective", id, agent: input.agent, session: input.session });
-  if (note.meta.status === "inbox" && seen >= cfg.promoteAfterSessions && !(cfg.reviewBroad && isBroad(note))) activate(store, id, "recurred");
+  if (note.meta.status === "inbox" && seen >= cfg.promoteAfterSessions && !(cfg.reviewBroad && isBroad(note)))
+    activate(store, id, "recurred");
 }
 
 /**
@@ -277,7 +350,11 @@ export async function addExamples(
   for (let i = 0; i < todo.length; i += 20) {
     const batch = todo.slice(i, i + 20).flatMap((id) => deps.store.get(id) ?? []);
     try {
-      const found = await generateSituations(deps.llm, batch.map((n) => n.body), cfg.examples.languages);
+      const found = await generateSituations(
+        deps.llm,
+        batch.map((n) => n.body),
+        cfg.examples.languages,
+      );
       batch.forEach((n, j) => {
         const f = found[j];
         if (!f?.examples.length) return;
@@ -297,7 +374,12 @@ export async function addExamples(
 
 export const textMark = (body: string) => Bun.hash(body).toString(36);
 
-export async function addTranslations(deps: { store: Store; llm: LLM }, languages: string[], ids: string[], backfill: number): Promise<number> {
+export async function addTranslations(
+  deps: { store: Store; llm: LLM },
+  languages: string[],
+  ids: string[],
+  backfill: number,
+): Promise<number> {
   let done = 0;
   for (const language of languages) {
     const stale = (n: StoredNote) => n.meta.translations?.[language]?.of !== textMark(n.body);
@@ -310,10 +392,17 @@ export async function addTranslations(deps: { store: Store; llm: LLM }, language
     for (let i = 0; i < todo.length; i += 20) {
       const batch = todo.slice(i, i + 20);
       try {
-        const texts = await translateRules(deps.llm, batch.map((n) => n.body), language);
+        const texts = await translateRules(
+          deps.llm,
+          batch.map((n) => n.body),
+          language,
+        );
         batch.forEach((n, j) => {
           deps.store.update(n.meta.id, (d) => {
-            d.meta.translations = { ...d.meta.translations, [language]: { ...(texts[j] ? { text: redact(texts[j]!) } : {}), of: textMark(n.body) } };
+            d.meta.translations = {
+              ...d.meta.translations,
+              [language]: { ...(texts[j] ? { text: redact(texts[j]!) } : {}), of: textMark(n.body) },
+            };
           });
           if (texts[j]) done++;
         });
@@ -325,4 +414,3 @@ export async function addTranslations(deps: { store: Store; llm: LLM }, language
   }
   return done;
 }
-

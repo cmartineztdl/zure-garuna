@@ -42,7 +42,10 @@ export const NoteMetaSchema = z
      */
     kind: z.enum(KINDS).optional(),
     /** Last day (YYYY-MM-DD) the note applies; after it the note is archived. For temporary circumstances. */
-    expires: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    expires: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
     /** Why the note waits in the inbox, when it isn't a plain new lesson ("clearer wording of …"). */
     reason: z.string().optional(),
     /** Sessions in which this lesson was learned (1 when created). */

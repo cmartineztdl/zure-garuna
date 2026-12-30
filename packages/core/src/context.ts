@@ -31,7 +31,9 @@ function readOriginUrl(root: string): string | null {
   try {
     if (!existsSync(join(gitDir, "config"))) {
       // worktree / submodule: .git is a file "gitdir: <path>"
-      const ptr = readFileSync(gitDir, "utf8").match(/gitdir:\s*(.+)/)?.[1]?.trim();
+      const ptr = readFileSync(gitDir, "utf8")
+        .match(/gitdir:\s*(.+)/)?.[1]
+        ?.trim();
       if (!ptr) return null;
       gitDir = resolve(root, ptr);
       const common = join(gitDir, "commondir");
@@ -90,10 +92,7 @@ function nodeStacks(root: string): string[] {
 
 function pyStacks(root: string): string[] {
   const p = join(root, "pyproject.toml");
-  return [
-    ...(fileHas(p, /django/i) ? ["django"] : []),
-    ...(fileHas(p, /fastapi/i) ? ["fastapi"] : []),
-  ];
+  return [...(fileHas(p, /django/i) ? ["django"] : []), ...(fileHas(p, /fastapi/i) ? ["fastapi"] : [])];
 }
 
 export function detectContext(cwd: string): ProjectContext {
@@ -107,7 +106,11 @@ export function detectContext(cwd: string): ProjectContext {
     langs.add(lang);
     for (const s of st?.(root) ?? []) stacks.add(s);
   }
-  if (langs.has("typescript") && !existsSync(join(root, "tsconfig.json")) && !fileHas(join(root, "package.json"), /"(typescript|@types\/bun|@types\/node)"/)) {
+  if (
+    langs.has("typescript") &&
+    !existsSync(join(root, "tsconfig.json")) &&
+    !fileHas(join(root, "package.json"), /"(typescript|@types\/bun|@types\/node)"/)
+  ) {
     langs.delete("typescript");
     langs.add("javascript");
   }

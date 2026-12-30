@@ -66,12 +66,19 @@ export interface Retrieved {
 }
 
 const STOPWORDS = new Set(
-  "the and for this that with not never always use you can add new into from have make when what how should please una uno los las por del para que esto este esta con sin como cuando siempre nunca usa usar sobre antes despues hacer hagas hace haz lugar solo entre desde hasta cada todo todos algo puede puedes tiene tienes debe donde porque pero mas muy tambien cosa cosas mismo otro otra nuevo nueva anade anadir agrega agregar quiero necesito".split(" ").map((w) => w.slice(0, 5)),
+  "the and for this that with not never always use you can add new into from have make when what how should please una uno los las por del para que esto este esta con sin como cuando siempre nunca usa usar sobre antes despues hacer hagas hace haz lugar solo entre desde hasta cada todo todos algo puede puedes tiene tienes debe donde porque pero mas muy tambien cosa cosas mismo otro otra nuevo nueva anade anadir agrega agregar quiero necesito"
+    .split(" ")
+    .map((w) => w.slice(0, 5)),
 );
 
 /** Accent-folded 5-char word stems, a cheap cross-language-ish lexical signal. */
 export function contentStems(text: string): Set<string> {
-  const words = text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").match(/[a-z0-9]{3,}/g) ?? [];
+  const words =
+    text
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .match(/[a-z0-9]{3,}/g) ?? [];
   return new Set(words.map((w) => w.slice(0, 5)).filter((w) => !STOPWORDS.has(w)));
 }
 
@@ -117,8 +124,14 @@ export function triggerHit(triggers: string[], text: string): string | undefined
     let re = triggerRes.get(raw);
     if (re === undefined) {
       const w = fold(raw.trim());
-      const src = w.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "\\S*").replace(/\s+/g, "\\s+");
-      re = w.replace(/\*/g, "").length < 3 ? null : new RegExp(`${/^[a-z0-9]/.test(w) ? "(?<![a-z0-9])" : ""}${src}${/[a-z0-9]$/.test(w) ? "(?![a-z0-9])" : ""}`);
+      const src = w
+        .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+        .replace(/\*/g, "\\S*")
+        .replace(/\s+/g, "\\s+");
+      re =
+        w.replace(/\*/g, "").length < 3
+          ? null
+          : new RegExp(`${/^[a-z0-9]/.test(w) ? "(?<![a-z0-9])" : ""}${src}${/[a-z0-9]$/.test(w) ? "(?![a-z0-9])" : ""}`);
       if (triggerRes.size > 5000) triggerRes.clear();
       triggerRes.set(raw, re);
     }
@@ -206,7 +219,22 @@ async function scoreText(
       const { note, best, cal } = p;
       const { shared, bonus } = boosts(note);
       const z = cal + bonus;
-      return gate({ id: note.id, scope: note.scope, body: note.body, cos: best, base: cal, shared, bonus, z, need: opts.calMin, pass: best >= opts.minScore && z >= opts.calMin, chosen: false }, p);
+      return gate(
+        {
+          id: note.id,
+          scope: note.scope,
+          body: note.body,
+          cos: best,
+          base: cal,
+          shared,
+          bonus,
+          z,
+          need: opts.calMin,
+          pass: best >= opts.minScore && z >= opts.calMin,
+          chosen: false,
+        },
+        p,
+      );
     });
   } else {
     const cos = pool.map((p) => p.best);
@@ -220,7 +248,10 @@ async function scoreText(
       const z = base + bonus;
       // Small pools: z-scores are meaningless, so require a high cosine AND a shared word (or a very high cosine).
       const pass = best >= opts.minScore && (small ? best >= opts.smallPoolMinScore && (shared.length > 0 || best >= 0.9) : z >= opts.zMin);
-      return gate({ id: note.id, scope: note.scope, body: note.body, cos: best, base, shared, bonus, z, need: opts.zMin, pass, chosen: false }, p);
+      return gate(
+        { id: note.id, scope: note.scope, body: note.body, cos: best, base, shared, bonus, z, need: opts.zMin, pass, chosen: false },
+        p,
+      );
     });
   }
   // Triggered notes first: they are certain. The rest keep to the margin of the best scored one.
@@ -239,7 +270,9 @@ async function retrieveText(
   also?: string,
 ): Promise<Retrieved[]> {
   const scored = await scoreText(prompt, scopes, deps, opts, false, { also });
-  return scored.filter((r) => r.chosen).map(({ id, scope, body, cos, trigger }) => ({ id, scope, body, score: cos, ...(trigger ? { trigger } : {}) }));
+  return scored
+    .filter((r) => r.chosen)
+    .map(({ id, scope, body, cos, trigger }) => ({ id, scope, body, score: cos, ...(trigger ? { trigger } : {}) }));
 }
 
 /** Why each note would or would not be injected for a prompt: the closest `limit` notes with their scores. */
@@ -282,7 +315,16 @@ export async function inject(
   prompt: string,
   scopes: string[],
   deps: { index: NoteIndex; embedder: Embedder; store: Store },
-  ctx: { agent: string; session?: string; prev?: string; exclude?: ReadonlySet<string>; via?: "action"; tool?: string; project?: string; also?: string },
+  ctx: {
+    agent: string;
+    session?: string;
+    prev?: string;
+    exclude?: ReadonlySet<string>;
+    via?: "action";
+    tool?: string;
+    project?: string;
+    also?: string;
+  },
   opts: RetrievalOptions = DEFAULT_RETRIEVAL,
 ): Promise<{ block: string; items: Retrieved[]; usedPrev: boolean }> {
   const rctx: { prev?: string; usedPrev?: boolean; also?: string } = { prev: ctx.prev, also: ctx.also };

@@ -49,7 +49,12 @@ const SUGGESTIONS_KEY = "suggestions";
 const DISMISSED_KEY = "suggestions-dismissed";
 
 export function readSuggestions(store: Store): Suggestion[] {
-  const live = new Set(store.list().notes.filter((n) => n.meta.status === "active").map((n) => n.meta.id));
+  const live = new Set(
+    store
+      .list()
+      .notes.filter((n) => n.meta.status === "active")
+      .map((n) => n.meta.id),
+  );
   return (store.getState<{ items: Suggestion[] }>(SUGGESTIONS_KEY)?.items ?? []).filter((s) => live.has(s.id));
 }
 
@@ -76,7 +81,13 @@ Respond with JSON only: {"text":"…"}`;
 /** The rewritten rule, "" when the task can't be done, or null when the rules disagree (merge only). */
 async function rewrite(llm: LLM, task: Proposal["kind"] | "reconcile", rules: string[], language?: string): Promise<string | null> {
   const lang = fixedLanguage(language);
-  const out = parseJsonObject(await llm.complete(REWRITE_SYSTEM.replace("{LANGUAGE}", lang ? `in ${lang}` : "in the language of the rules"), `TASK: ${task}\n${rules.map((r, i) => `RULE ${i + 1}: ${r}`).join("\n")}`, task)) as { text?: unknown; conflict?: unknown };
+  const out = parseJsonObject(
+    await llm.complete(
+      REWRITE_SYSTEM.replace("{LANGUAGE}", lang ? `in ${lang}` : "in the language of the rules"),
+      `TASK: ${task}\n${rules.map((r, i) => `RULE ${i + 1}: ${r}`).join("\n")}`,
+      task,
+    ),
+  ) as { text?: unknown; conflict?: unknown };
   if (task === "merge" && out.conflict === true) return null;
   return typeof out.text === "string" ? out.text.trim().slice(0, 600) : "";
 }
@@ -112,7 +123,12 @@ export async function tidy(
   if (cfg.inboxDays > 0 && !opts.dryRun)
     for (const n of store.list().notes) {
       if (n.meta.status !== "inbox" || n.meta.source.agent === "tidy" || n.meta.supersedes.length) continue;
-      if (now - Date.parse(n.meta.created) < cfg.inboxDays * DAY || (n.meta.seen ?? 1) > 1 || n.meta.confidence >= (config.learn?.autoWriteThreshold ?? 0.8)) continue;
+      if (
+        now - Date.parse(n.meta.created) < cfg.inboxDays * DAY ||
+        (n.meta.seen ?? 1) > 1 ||
+        n.meta.confidence >= (config.learn?.autoWriteThreshold ?? 0.8)
+      )
+        continue;
       store.setStatus(n.meta.id, "archived", { reason: "not reviewed" });
       lapsed.push(n.meta.id);
     }
@@ -130,36 +146,65 @@ export async function tidy(
     const last = usage[n.meta.id]?.last;
     const idle = last ? now - Date.parse(last) : age;
     if (age >= cfg.unusedDays * DAY && idle >= cfg.unusedDays * DAY)
-      suggestions.push({ id: n.meta.id, kind: "unused", detail: last ? `Last injected ${Math.round(idle / DAY)} days ago.` : `Never injected in ${Math.round(age / DAY)} days.` });
+      suggestions.push({
+        id: n.meta.id,
+        kind: "unused",
+        detail: last ? `Last injected ${Math.round(idle / DAY)} days ago.` : `Never injected in ${Math.round(age / DAY)} days.`,
+      });
   }
 
   // Graduate: injected in most recent sessions where it could be. Such a rule is static in
   // practice and is cheaper and more reliable in AGENTS.md / CLAUDE.md.
-  const recent = store.events(now - 30 * DAY).filter((e) => e.type === "injected" && e.agent !== "preview" && typeof e.session === "string");
+  const recent = store
+    .events(now - 30 * DAY)
+    .filter((e) => e.type === "injected" && e.agent !== "preview" && typeof e.session === "string");
   const sessionsIn = (project?: string) => new Set(recent.filter((e) => !project || e.project === project).map((e) => e.session as string));
   for (const n of topical) {
     const project = n.meta.scope.startsWith("project:") ? n.meta.scope.slice(8) : undefined;
     const all = sessionsIn(project);
     if (all.size < cfg.graduateMinSessions) continue;
-    const own = new Set(recent.filter((e) => Array.isArray(e.hits) && (e.hits as { id: string }[]).some((h) => h.id === n.meta.id)).map((e) => e.session as string));
+    const own = new Set(
+      recent
+        .filter((e) => Array.isArray(e.hits) && (e.hits as { id: string }[]).some((h) => h.id === n.meta.id))
+        .map((e) => e.session as string),
+    );
     const share = own.size / all.size;
     if (share >= cfg.graduateShare)
-      suggestions.push({ id: n.meta.id, kind: "graduate", detail: `Injected in ${own.size} of the last ${all.size} sessions${project ? " in this project" : ""}. It could live in ${project ? "the project's AGENTS.md or CLAUDE.md" : "your global agent instructions"} instead.` });
+      suggestions.push({
+        id: n.meta.id,
+        kind: "graduate",
+        detail: `Injected in ${own.size} of the last ${all.size} sessions${project ? " in this project" : ""}. It could live in ${project ? "the project's AGENTS.md or CLAUDE.md" : "your global agent instructions"} instead.`,
+      });
   }
   const kept = suggestions.filter((s) => !dismissed.has(`${s.kind}:${s.id}`));
 
   // Proposals written by the model. A note that already has one waiting, or had one turned
   // down, is left alone.
-  const taken = new Set(notes.filter((n) => n.meta.source.agent === "tidy" && (n.meta.status === "inbox" || n.meta.status === "rejected")).flatMap((n) => n.meta.supersedes));
+  const taken = new Set(
+    notes
+      .filter((n) => n.meta.source.agent === "tidy" && (n.meta.status === "inbox" || n.meta.status === "rejected"))
+      .flatMap((n) => n.meta.supersedes),
+  );
   const free = (n: { meta: { id: string } }) => !taken.has(n.meta.id);
   const candidates: { kind: Proposal["kind"]; notes: StoredNote[]; reason: string; scope: string }[] = [];
 
   // Reword: corrected again, more than once, in sessions where the rule had been injected.
   const ineffective = new Map<string, number>();
-  for (const e of store.events()) if (e.type === "ineffective" && typeof e.id === "string") ineffective.set(e.id, (ineffective.get(e.id) ?? 0) + (Date.parse(String(e.ts)) >= Date.parse(store.get(e.id)?.meta.updated ?? "") ? 1 : 0));
+  for (const e of store.events())
+    if (e.type === "ineffective" && typeof e.id === "string")
+      ineffective.set(
+        e.id,
+        (ineffective.get(e.id) ?? 0) + (Date.parse(String(e.ts)) >= Date.parse(store.get(e.id)?.meta.updated ?? "") ? 1 : 0),
+      );
   for (const n of active.filter(free)) {
     const times = ineffective.get(n.meta.id) ?? 0;
-    if (times >= 2) candidates.push({ kind: "reword", notes: [n], scope: n.meta.scope, reason: `Clearer wording of ${short(n)}: the agent was corrected ${times} times in sessions where this rule had been injected.` });
+    if (times >= 2)
+      candidates.push({
+        kind: "reword",
+        notes: [n],
+        scope: n.meta.scope,
+        reason: `Clearer wording of ${short(n)}: the agent was corrected ${times} times in sessions where this rule had been injected.`,
+      });
   }
 
   // Merge: near-identical rules in the same scope.
@@ -167,11 +212,18 @@ export async function tidy(
   for (const n of active.filter(free)) {
     if (used.has(n.meta.id)) continue;
     const [vec] = await deps.embedder.embed([n.body], "query");
-    const twin = deps.index.nearest(vec!, [n.meta.scope], ["active"]).find((x) => x.note.id !== n.meta.id && x.score >= cfg.mergeThreshold && !used.has(x.note.id) && !taken.has(x.note.id));
+    const twin = deps.index
+      .nearest(vec!, [n.meta.scope], ["active"])
+      .find((x) => x.note.id !== n.meta.id && x.score >= cfg.mergeThreshold && !used.has(x.note.id) && !taken.has(x.note.id));
     const other = twin && store.get(twin.note.id);
     if (!other) continue;
     used.add(n.meta.id).add(other.meta.id);
-    candidates.push({ kind: "merge", notes: [n, other], scope: n.meta.scope, reason: `Merges ${short(n)} and ${short(other)}, which say nearly the same thing.` });
+    candidates.push({
+      kind: "merge",
+      notes: [n, other],
+      scope: n.meta.scope,
+      reason: `Merges ${short(n)} and ${short(other)}, which say nearly the same thing.`,
+    });
   }
 
   // Generalise: the same rule, learned separately in several projects.
@@ -184,12 +236,18 @@ export async function tidy(
     const perScope = new Map<string, string>([[n.meta.scope, n.meta.id]]);
     for (const x of deps.index.nearest(vec!, scopes, ["active"])) {
       if (x.score < cfg.mergeThreshold - 0.02) break;
-      if (!perScope.has(x.note.scope) && !grouped.has(x.note.id) && !taken.has(x.note.id) && !used.has(x.note.id)) perScope.set(x.note.scope, x.note.id);
+      if (!perScope.has(x.note.scope) && !grouped.has(x.note.id) && !taken.has(x.note.id) && !used.has(x.note.id))
+        perScope.set(x.note.scope, x.note.id);
     }
     if (perScope.size < cfg.generaliseProjects) continue;
     const group = [...perScope.values()].flatMap((id) => store.get(id) ?? []);
     for (const g of group) grouped.add(g.meta.id);
-    candidates.push({ kind: "generalise", notes: group, scope: "global", reason: `The same rule exists in ${group.length} projects (${group.map(short).join(", ")}). One global rule would replace them.` });
+    candidates.push({
+      kind: "generalise",
+      notes: group,
+      scope: "global",
+      reason: `The same rule exists in ${group.length} projects (${group.map(short).join(", ")}). One global rule would replace them.`,
+    });
   }
 
   const proposals: Proposal[] = [];
@@ -203,16 +261,32 @@ export async function tidy(
       // Two close rules rarely say exactly the same: they overlap, and one often adds a detail,
       // so the model writes the merged rule or declines. Rules that disagree are never merged:
       // the user is told instead.
-      const raw = await rewrite(deps.llm, c.kind, c.notes.map((n) => n.body), config.learn?.language);
+      const raw = await rewrite(
+        deps.llm,
+        c.kind,
+        c.notes.map((n) => n.body),
+        config.learn?.language,
+      );
       if (raw === null) {
         const [a, b] = c.notes as [StoredNote, StoredNote];
         if (!dismissed.has(`conflict:${a.meta.id}`))
-          kept.push({ id: a.meta.id, kind: "conflict", other: b.meta.id, detail: `Covers the same as ${short(b)} but disagrees with it: "${b.body.replace(/\s+/g, " ").trim().slice(0, 160)}". Keep one, or edit them so they agree.` });
+          kept.push({
+            id: a.meta.id,
+            kind: "conflict",
+            other: b.meta.id,
+            detail: `Covers the same as ${short(b)} but disagrees with it: "${b.body.replace(/\s+/g, " ").trim().slice(0, 160)}". Keep one, or edit them so they agree.`,
+          });
         continue;
       }
       const text = redact(raw);
       if (!text || c.notes.some((n) => n.body.trim() === text)) continue;
-      if (!worthProposing(c.kind, text, c.notes.map((n) => n.body))) {
+      if (
+        !worthProposing(
+          c.kind,
+          text,
+          c.notes.map((n) => n.body),
+        )
+      ) {
         store.log({ type: "tidy-dropped", kind: c.kind, ids: replaces });
         continue;
       }
@@ -243,9 +317,16 @@ export async function tidy(
   const wanted = opts.curate ?? now - (store.getState<{ at: number }>("curate-mark")?.at ?? 0) >= cur.everyDays * DAY;
   let curated = 0;
   if (deps.llm && cur.enabled && cur.max > 0 && wanted && !opts.dryRun) {
-    const busy = new Set([...taken, ...proposals.flatMap((p) => p.replaces), ...kept.flatMap((s) => [s.id, ...(s.other ? [s.other] : [])])]);
+    const busy = new Set([
+      ...taken,
+      ...proposals.flatMap((p) => p.replaces),
+      ...kept.flatMap((s) => [s.id, ...(s.other ? [s.other] : [])]),
+    ]);
     const cost = (n: StoredNote) => n.body.length * ((usage[n.meta.id]?.d30 ?? 0) + 1);
-    const pool = active.filter((n) => !busy.has(n.meta.id)).sort((a, b) => cost(b) - cost(a)).slice(0, cur.maxRules);
+    const pool = active
+      .filter((n) => !busy.has(n.meta.id))
+      .sort((a, b) => cost(b) - cost(a))
+      .slice(0, cur.maxRules);
     const rules: CurateRule[] = pool.map((n) => ({
       id: n.meta.id,
       scope: n.meta.scope,
@@ -282,8 +363,11 @@ export async function tidy(
           source: { agent: "tidy", date: new Date(now).toISOString().slice(0, 10) },
         });
         // What brings the rules up stays: only the text the agent reads changes.
-        const all = (pick: (n: StoredNote) => string[] | undefined, cap: number) => [...new Set(group.flatMap((n) => pick(n) ?? []))].slice(0, cap);
-        const examples = all((n) => n.meta.examples, 6), triggers = all((n) => n.meta.triggers, 12), not = all((n) => n.meta.not, 6);
+        const all = (pick: (n: StoredNote) => string[] | undefined, cap: number) =>
+          [...new Set(group.flatMap((n) => pick(n) ?? []))].slice(0, cap);
+        const examples = all((n) => n.meta.examples, 6),
+          triggers = all((n) => n.meta.triggers, 12),
+          not = all((n) => n.meta.not, 6);
         const when = group.length === 1 ? first.meta.when : undefined;
         if (examples.length || triggers.length || not.length || when)
           store.update(note.meta.id, (d) => {
@@ -304,7 +388,14 @@ export async function tidy(
   if (!opts.dryRun) {
     store.setState(SUGGESTIONS_KEY, { at: now, items: kept });
     store.setState("tidy-mark", { at: now });
-    store.log({ type: "tidy", expired: expired.length, ...(lapsed.length ? { lapsed: lapsed.length } : {}), suggestions: kept.length, proposals: proposals.length, ...(curated ? { curated } : {}) });
+    store.log({
+      type: "tidy",
+      expired: expired.length,
+      ...(lapsed.length ? { lapsed: lapsed.length } : {}),
+      suggestions: kept.length,
+      proposals: proposals.length,
+      ...(curated ? { curated } : {}),
+    });
   }
   return { expired, lapsed, suggestions: kept, proposals };
 }
@@ -325,13 +416,21 @@ export interface Translation {
  * translation changes the wording, not the rule, so it is not a supersede. Example prompts stay
  * as they are (they are matched against what the user types, in whatever language that is).
  */
-export async function translateNotes(deps: { store: Store; llm: LLM }, language: string, opts: { dryRun?: boolean; batch?: number } = {}): Promise<Translation[]> {
+export async function translateNotes(
+  deps: { store: Store; llm: LLM },
+  language: string,
+  opts: { dryRun?: boolean; batch?: number } = {},
+): Promise<Translation[]> {
   const notes = deps.store.list().notes.filter((n) => n.meta.status === "active" || n.meta.status === "inbox");
   const size = opts.batch ?? 20;
   const done: Translation[] = [];
   for (let i = 0; i < notes.length; i += size) {
     const batch = notes.slice(i, i + size);
-    const texts = await translateRules(deps.llm, batch.map((n) => n.body.trim()), language);
+    const texts = await translateRules(
+      deps.llm,
+      batch.map((n) => n.body.trim()),
+      language,
+    );
     batch.forEach((n, j) => {
       const to = texts[j];
       if (!to) return;
@@ -352,5 +451,6 @@ export async function proposeCombined(llm: LLM, rules: string[], language?: stri
 /** Drops waiting suggestions about any of these notes (they were just dealt with). */
 export function clearSuggestions(store: Store, ids: string[]): void {
   const cur = store.getState<{ at?: number; items: Suggestion[] }>(SUGGESTIONS_KEY);
-  if (cur?.items.length) store.setState(SUGGESTIONS_KEY, { ...cur, items: cur.items.filter((s) => !ids.includes(s.id) && !(s.other && ids.includes(s.other))) });
+  if (cur?.items.length)
+    store.setState(SUGGESTIONS_KEY, { ...cur, items: cur.items.filter((s) => !ids.includes(s.id) && !(s.other && ids.includes(s.other))) });
 }

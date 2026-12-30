@@ -1,6 +1,18 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { callServer, finishSession, Garuna, isDenied, logError, serverAlive, spawnDetached, staleSessions, toolSummary, trackSession, type Turn } from "@zure-garuna/core";
+import {
+  callServer,
+  finishSession,
+  Garuna,
+  isDenied,
+  logError,
+  serverAlive,
+  spawnDetached,
+  staleSessions,
+  toolSummary,
+  trackSession,
+  type Turn,
+} from "@zure-garuna/core";
 import { Plugin } from "@opencode/plugin";
 
 export const AGENT = "opencode";
@@ -11,14 +23,20 @@ const SWEEP_IDLE_MS = 30 * 60_000;
 const SERVER_TIMEOUT_MS = 800;
 
 /** Minimal shape of OpenCode V2 session messages we read (see @opencode/schema session-message). */
-type AnyPart = { type?: string; text?: string; name?: string; state?: { status?: string; input?: unknown; error?: { type?: string; message?: string } } };
+type AnyPart = {
+  type?: string;
+  text?: string;
+  name?: string;
+  state?: { status?: string; input?: unknown; error?: { type?: string; message?: string } };
+};
 type AnyMessage = { type?: string; text?: string; content?: AnyPart[] };
 
 /**
  * A tool call the user refused. OpenCode's exact error shape for a denied permission is not
  * documented, so this matches defensively on the error's type or message.
  */
-const isRejection = (p: AnyPart) => p.state?.status === "error" && /reject|denied|permission/i.test(`${p.state.error?.type ?? ""} ${p.state.error?.message ?? ""}`);
+const isRejection = (p: AnyPart) =>
+  p.state?.status === "error" && /reject|denied|permission/i.test(`${p.state.error?.type ?? ""} ${p.state.error?.message ?? ""}`);
 
 /** OpenCode messages → turns: user text, assistant text, one-line actions and rejections. */
 export function toTurns(messages: readonly AnyMessage[]): Turn[] {
@@ -97,9 +115,12 @@ export default Plugin.define({
     // Start the shared server if garuna is installed and it isn't running (never blocks setup).
     const bin = Bun.which("garuna");
     if (bin)
-      void serverAlive(garuna.config, 200).then((up) => {
-        if (!up) spawnDetached([bin, "serve", "--quiet"]);
-      }, () => {});
+      void serverAlive(garuna.config, 200).then(
+        (up) => {
+          if (!up) spawnDetached([bin, "serve", "--quiet"]);
+        },
+        () => {},
+      );
 
     // 1. Retrieve once per prompt. Never edit event.prompt: edits persist into history.
     registrations.push(
@@ -107,7 +128,10 @@ export default Plugin.define({
         try {
           const text = event.prompt.text;
           if (!isDenied(cwd, garuna.config.privacy.denylist)) trackSession(garuna.store, { agent: AGENT, session: event.sessionID, cwd });
-          cache.set(event.sessionID, text.trim() ? await injectBlock(garuna, { prompt: text, cwd, agent: AGENT, session: event.sessionID }) : "");
+          cache.set(
+            event.sessionID,
+            text.trim() ? await injectBlock(garuna, { prompt: text, cwd, agent: AGENT, session: event.sessionID }) : "",
+          );
         } catch (err) {
           logError(garuna.config, "opencode", err);
         }

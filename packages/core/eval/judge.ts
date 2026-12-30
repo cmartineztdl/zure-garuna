@@ -13,12 +13,17 @@ if (!llm) throw new Error("no extractor configured");
 const RELS: Relation[] = ["duplicate", "contradicts", "refines", "unrelated"];
 const confusion = new Map<string, number>();
 const notes: string[] = [];
-let right = 0, total = 0;
+let right = 0,
+  total = 0;
 for (const c of JUDGE_CASES) {
   for (let i = 0; i < runs; i++) {
     let got: Relation[];
     try {
-      got = await judge(llm, c.neu, c.olds.map((o) => o.text));
+      got = await judge(
+        llm,
+        c.neu,
+        c.olds.map((o) => o.text),
+      );
     } catch (e) {
       notes.push(`- ERROR ${(e as Error).message.slice(0, 120)}`);
       got = c.olds.map(() => "unrelated");
@@ -41,7 +46,13 @@ const report = [
   `|---|${RELS.map(() => "---").join("|")}|---|`,
   ...RELS.map((w) => {
     const row = RELS.map((g) => n(w, g));
-    return `| ${w} | ${row.join(" | ")} | ${(n(w, w) / Math.max(1, row.reduce((a, b) => a + b, 0))).toFixed(2)} |`;
+    return `| ${w} | ${row.join(" | ")} | ${(
+      n(w, w) /
+        Math.max(
+          1,
+          row.reduce((a, b) => a + b, 0),
+        )
+    ).toFixed(2)} |`;
   }),
   "",
   ...(notes.length ? ["Details:", ...notes] : ["No misses."]),

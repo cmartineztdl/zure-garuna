@@ -30,7 +30,10 @@ export function actionText(tool: string, input: unknown, maxChars = 600): string
     walk(i, 0);
     text = `${server.replace(/[_-]+/g, " ")}: ${name.replace(/[_-]+/g, " ")}\n${strings.join("\n")}`;
   }
-  return text.replace(/[ \t]+/g, " ").trim().slice(0, maxChars);
+  return text
+    .replace(/[ \t]+/g, " ")
+    .trim()
+    .slice(0, maxChars);
 }
 
 /** Where a note's triggers are also looked for at action time: the tool's name and the raw command, which the matched text may leave out. */
@@ -57,7 +60,7 @@ export function holdsTool(tool: string, patterns: string[]): boolean {
   });
 }
 
-export const HOLD_NOTICE = "Zure Garuna: rules the user saved apply to this action. Follow them, then call the tool again if it is still the right step (this notice is shown once per rule).";
+export const HOLD_NOTICE =
+  "Zure Garuna: rules the user saved apply to this action. Follow them, then call the tool again if it is still the right step (this notice is shown once per rule).";
 
 export const isCommand = (trigger: string) => /^\S+(\s+\S+)+$/.test(trigger.trim()) && !trigger.includes("*");
-

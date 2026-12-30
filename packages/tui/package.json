@@ -4,6 +4,11 @@
   "license": "MIT",
   "type": "module",
   "main": "src/tui.ts",
-  "dependencies": { "@zure-garuna/core": "workspace:*" },
-  "scripts": { "test": "bun test", "typecheck": "tsc --noEmit" }
+  "dependencies": {
+    "@zure-garuna/core": "workspace:*"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  }
 }

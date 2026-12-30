@@ -88,7 +88,13 @@ export const ConfigSchema = z.object({
        */
       feedbackExamples: z.number().int().min(0).default(8),
       /** Example prompts per note (matched at retrieval). Languages empty → the rule's own language (measured better). */
-      examples: z.object({ enabled: z.boolean().default(true), languages: z.array(z.string()).default([]), backfillPerRun: z.number().int().min(0).default(20) }).prefault({}),
+      examples: z
+        .object({
+          enabled: z.boolean().default(true),
+          languages: z.array(z.string()).default([]),
+          backfillPerRun: z.number().int().min(0).default(20),
+        })
+        .prefault({}),
       /** Long sessions are split into windows of maxTranscriptChars; at most this many (most recent) are read. */
       maxWindows: z.number().int().positive().default(4),
       minUserMessages: z.number().int().default(2),

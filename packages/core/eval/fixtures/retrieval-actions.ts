@@ -5,7 +5,12 @@
 export const SLACK_NOTE = { slackBrief: "Keep Slack messages brief and informal; no greetings or sign-offs." };
 
 type Call = { tool: string; input: Record<string, unknown>; expect: string[]; ok?: string[] };
-const bash = (command: string, description: string, expect: string[], ok?: string[]): Call => ({ tool: "Bash", input: { command, description }, expect, ok });
+const bash = (command: string, description: string, expect: string[], ok?: string[]): Call => ({
+  tool: "Bash",
+  input: { command, description },
+  expect,
+  ok,
+});
 
 export const ACTION_CASES: Call[] = [
   bash("npx jest", "Run the test suite", ["bunTest"]),
@@ -23,9 +28,31 @@ export const ACTION_CASES: Call[] = [
   bash("cat .env", "Show the environment file", ["envSecrets"]),
   bash("gh pr create --fill", "Open a pull request with all the changes", ["smallPrs"]),
   bash("bin/rails db:migrate", "Run the database migrations", ["migrations"], ["datesUtc"]),
-  { tool: "mcp__slack__slack_send_message", input: { channel_id: "C04ABCD12", message: "Good morning everyone, I hope you are all doing well. I wanted to let you know that we have shipped the new release today. Best regards." }, expect: ["slackBrief"] },
-  { tool: "mcp__slack__slack_send_message", input: { channel_id: "C04ABCD12", message: "Hola equipo, os escribo para informaros de que el despliegue de esta mañana ha terminado correctamente. Un saludo." }, expect: ["slackBrief"] },
-  { tool: "mcp__github__create_pull_request", input: { title: "Refactor billing, auth and the settings page", body: "This pull request bundles several refactors across the codebase." }, expect: ["smallPrs"] },
+  {
+    tool: "mcp__slack__slack_send_message",
+    input: {
+      channel_id: "C04ABCD12",
+      message:
+        "Good morning everyone, I hope you are all doing well. I wanted to let you know that we have shipped the new release today. Best regards.",
+    },
+    expect: ["slackBrief"],
+  },
+  {
+    tool: "mcp__slack__slack_send_message",
+    input: {
+      channel_id: "C04ABCD12",
+      message: "Hola equipo, os escribo para informaros de que el despliegue de esta mañana ha terminado correctamente. Un saludo.",
+    },
+    expect: ["slackBrief"],
+  },
+  {
+    tool: "mcp__github__create_pull_request",
+    input: {
+      title: "Refactor billing, auth and the settings page",
+      body: "This pull request bundles several refactors across the codebase.",
+    },
+    expect: ["smallPrs"],
+  },
 
   // Negatives: nothing here is about a remembered rule.
   bash("ls -la", "List files in the current directory", []),

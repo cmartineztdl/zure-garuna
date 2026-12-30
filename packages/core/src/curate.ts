@@ -60,7 +60,11 @@ const flat = (text: string) => text.replace(/\s+/g, " ").trim();
 export function curateInput(rules: CurateRule[]): string {
   return rules
     .map((r, i) => {
-      const use = r.always ? "always rule: given at the start of every session" : r.given ? `given ${r.given}× in ${r.sessions} sessions in the last 30 days` : "not given in the last 30 days";
+      const use = r.always
+        ? "always rule: given at the start of every session"
+        : r.given
+          ? `given ${r.given}× in ${r.sessions} sessions in the last 30 days`
+          : "not given in the last 30 days";
       return `[R${i + 1}] ${r.scope} · ${tokens(r.body)} tokens · ${use}${r.corrected ? ` · agent corrected ${r.corrected}× despite it` : ""} · ${r.ageDays} days old\n${flat(r.body)}`;
     })
     .join("\n\n");
@@ -73,18 +77,30 @@ const SHORTER = 0.85;
  * Asks the model and keeps only what holds up: ids that exist, one proposal per rule, merges
  * within one scope and one kind of rule, texts that are really shorter. Ordered by context saved.
  */
-export async function curate(llm: LLM, rules: CurateRule[], opts: { max?: number; language?: string; dropped?: (raw: unknown) => void } = {}): Promise<CurateProposal[]> {
+export async function curate(
+  llm: LLM,
+  rules: CurateRule[],
+  opts: { max?: number; language?: string; dropped?: (raw: unknown) => void } = {},
+): Promise<CurateProposal[]> {
   if (rules.length < 2) return [];
   const max = opts.max ?? 5;
-  const system = CURATE_SYSTEM.replace("{LANGUAGE}", opts.language ? `in ${opts.language}` : "in the language of the rules").replace("{MAX}", String(max));
+  const system = CURATE_SYSTEM.replace("{LANGUAGE}", opts.language ? `in ${opts.language}` : "in the language of the rules").replace(
+    "{MAX}",
+    String(max),
+  );
   const out = parseJsonObject(await llm.complete(system, curateInput(rules), "curate")) as { proposals?: unknown };
   const used = new Set<string>();
   const kept: CurateProposal[] = [];
   for (const raw of Array.isArray(out.proposals) ? out.proposals : []) {
     const p = raw as { kind?: unknown; ids?: unknown; text?: unknown; why?: unknown };
     const kind = p.kind as CurateKind;
-    const picked = [...new Set(Array.isArray(p.ids) ? p.ids.map((x) => rules[Number(String(x).replace(/^\[?R/i, "").replace(/\]$/, "")) - 1]) : [])];
-    if (picked.some((r) => !r) || picked.some((r) => used.has(r!.id))) { opts.dropped?.(raw); continue; }
+    const picked = [
+      ...new Set(Array.isArray(p.ids) ? p.ids.map((x) => rules[Number(String(x).replace(/^\[?R/i, "").replace(/\]$/, "")) - 1]) : []),
+    ];
+    if (picked.some((r) => !r) || picked.some((r) => used.has(r!.id))) {
+      opts.dropped?.(raw);
+      continue;
+    }
     const rs = picked as CurateRule[];
     const text = typeof p.text === "string" ? p.text.trim().slice(0, 600) : "";
     const why = typeof p.why === "string" ? flat(p.why).slice(0, 300) : "";
@@ -92,20 +108,44 @@ export async function curate(llm: LLM, rules: CurateRule[], opts: { max?: number
     const weight = (r: CurateRule) => (r.always ? Math.max(r.sessions, 1) : r.given) + 1;
     let saves = 0;
     if (kind === "merge") {
-      if (rs.length < 2 || !text || new Set(rs.map((r) => r.scope)).size > 1 || new Set(rs.map((r) => r.always)).size > 1) { opts.dropped?.(raw); continue; }
-      if (tokens(text) >= before) { opts.dropped?.(raw); continue; }
+      if (rs.length < 2 || !text || new Set(rs.map((r) => r.scope)).size > 1 || new Set(rs.map((r) => r.always)).size > 1) {
+        opts.dropped?.(raw);
+        continue;
+      }
+      if (tokens(text) >= before) {
+        opts.dropped?.(raw);
+        continue;
+      }
       saves = rs.reduce((a, r) => a + tokens(r.body) * weight(r), 0) - tokens(text) * Math.max(...rs.map(weight));
     } else if (kind === "shorten") {
-      if (rs.length !== 1 || !text || tokens(text) > before * SHORTER) { opts.dropped?.(raw); continue; }
+      if (rs.length !== 1 || !text || tokens(text) > before * SHORTER) {
+        opts.dropped?.(raw);
+        continue;
+      }
       saves = (before - tokens(text)) * weight(rs[0]!);
     } else if (kind === "retire") {
-      if (rs.length !== 1 || !why || rs[0]!.corrected > 0) { opts.dropped?.(raw); continue; }
+      if (rs.length !== 1 || !why || rs[0]!.corrected > 0) {
+        opts.dropped?.(raw);
+        continue;
+      }
       saves = before * weight(rs[0]!);
     } else if (kind === "conflict") {
-      if (rs.length !== 2 || !why) { opts.dropped?.(raw); continue; }
-    } else { opts.dropped?.(raw); continue; }
+      if (rs.length !== 2 || !why) {
+        opts.dropped?.(raw);
+        continue;
+      }
+    } else {
+      opts.dropped?.(raw);
+      continue;
+    }
     for (const r of rs) used.add(r.id);
-    kept.push({ kind, ids: rs.map((r) => r.id), ...(kind === "merge" || kind === "shorten" ? { text } : {}), why, saves: Math.round(saves) });
+    kept.push({
+      kind,
+      ids: rs.map((r) => r.id),
+      ...(kind === "merge" || kind === "shorten" ? { text } : {}),
+      why,
+      saves: Math.round(saves),
+    });
   }
   // Conflicts first (they are wrong today, not only costly), then by what is saved.
   return kept.sort((a, b) => Number(b.kind === "conflict") - Number(a.kind === "conflict") || b.saves - a.saves).slice(0, max);

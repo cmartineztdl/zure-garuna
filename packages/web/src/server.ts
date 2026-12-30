@@ -1,6 +1,19 @@
 import { timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { computeStats, dismissSuggestion, ensureToken, Garuna, releaseModels, VERSION, noteHistory, readSuggestions, REJECT_REASON_TEXT, type Status, STATUSES, type StoredNote } from "@zure-garuna/core";
+import {
+  computeStats,
+  dismissSuggestion,
+  ensureToken,
+  Garuna,
+  releaseModels,
+  VERSION,
+  noteHistory,
+  readSuggestions,
+  REJECT_REASON_TEXT,
+  type Status,
+  STATUSES,
+  type StoredNote,
+} from "@zure-garuna/core";
 
 const HTML_PATH = new URL("./dashboard.html", import.meta.url);
 const ICON_PATH = new URL("./garuna.svg", import.meta.url);
@@ -76,7 +89,11 @@ export function createHandler(g: Garuna, token: string, port: number, onShutdown
     if (url.pathname === "/api/health") return json({ ok: true, version: VERSION });
     if (PAGES.test(url.pathname) && req.method === "GET")
       return new Response(html(), {
-        headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self' 'unsafe-inline'; connect-src 'self'", "x-frame-options": "DENY" },
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "content-security-policy": "default-src 'self' 'unsafe-inline'; connect-src 'self'",
+          "x-frame-options": "DENY",
+        },
       });
     if (url.pathname === "/icon.svg" && req.method === "GET")
       return new Response(readFileSync(ICON_PATH), { headers: { "content-type": "image/svg+xml", "cache-control": "max-age=3600" } });
@@ -103,11 +120,27 @@ export function createHandler(g: Garuna, token: string, port: number, onShutdown
       if (url.pathname === "/api/inject" && req.method === "POST") {
         if (typeof body.prompt !== "string" || typeof body.cwd !== "string") return err(400, "prompt and cwd required");
         const session = typeof body.session === "string" ? body.session : undefined;
-        return json({ block: await g.inject({ prompt: body.prompt, cwd: body.cwd, agent: String(body.agent ?? "unknown"), session, dedupe: body.dedupe === true }) });
+        return json({
+          block: await g.inject({
+            prompt: body.prompt,
+            cwd: body.cwd,
+            agent: String(body.agent ?? "unknown"),
+            session,
+            dedupe: body.dedupe === true,
+          }),
+        });
       }
       if (url.pathname === "/api/action" && req.method === "POST") {
         if (typeof body.tool !== "string" || typeof body.cwd !== "string") return err(400, "tool and cwd required");
-        return json(await g.injectAction({ tool: body.tool, input: body.input, cwd: body.cwd, agent: String(body.agent ?? "unknown"), session: typeof body.session === "string" ? body.session : undefined }));
+        return json(
+          await g.injectAction({
+            tool: body.tool,
+            input: body.input,
+            cwd: body.cwd,
+            agent: String(body.agent ?? "unknown"),
+            session: typeof body.session === "string" ? body.session : undefined,
+          }),
+        );
       }
       if (url.pathname === "/api/session/reset" && req.method === "POST") {
         if (typeof body.session !== "string") return err(400, "session required");
@@ -121,7 +154,12 @@ export function createHandler(g: Garuna, token: string, port: number, onShutdown
       }
       if (url.pathname === "/api/notes" && req.method === "POST") {
         if (typeof body.body !== "string" || !body.body.trim()) return err(400, "body required");
-        const n = g.store.create({ body: body.body.trim(), scope: String(body.scope ?? "global"), tags: Array.isArray(body.tags) ? body.tags.map(String) : [], source: { agent: "dashboard", date: new Date().toISOString().slice(0, 10) } });
+        const n = g.store.create({
+          body: body.body.trim(),
+          scope: String(body.scope ?? "global"),
+          tags: Array.isArray(body.tags) ? body.tags.map(String) : [],
+          source: { agent: "dashboard", date: new Date().toISOString().slice(0, 10) },
+        });
         return json(view(n), 201);
       }
       if (m && m[2] === "usage" && req.method === "GET") return json({ history: noteHistory(g.store, m[1]!) });
@@ -135,8 +173,18 @@ export function createHandler(g: Garuna, token: string, port: number, onShutdown
         return json({ text: await g.proposeCombined(body.ids.map(String)) });
       }
       if (url.pathname === "/api/combine" && req.method === "POST") {
-        if (!Array.isArray(body.ids) || (typeof body.keep !== "string" && typeof body.text !== "string")) return err(400, "ids and keep or text required");
-        return json(view(await g.combine(body.ids.map(String), typeof body.keep === "string" ? { keep: body.keep } : { text: body.text, ...(typeof body.scope === "string" ? { scope: body.scope } : {}) })));
+        if (!Array.isArray(body.ids) || (typeof body.keep !== "string" && typeof body.text !== "string"))
+          return err(400, "ids and keep or text required");
+        return json(
+          view(
+            await g.combine(
+              body.ids.map(String),
+              typeof body.keep === "string"
+                ? { keep: body.keep }
+                : { text: body.text, ...(typeof body.scope === "string" ? { scope: body.scope } : {}) },
+            ),
+          ),
+        );
       }
       // What was just put into an agent's context, for the dashboard to light up as it happens.
       // The log is shared by every garuna process, so cold hooks and other agents show too.
@@ -150,13 +198,20 @@ export function createHandler(g: Garuna, token: string, port: number, onShutdown
       }
       if (url.pathname === "/api/tidy" && req.method === "POST") {
         const res = await g.tidy({ curate: true });
-        return json({ expired: res.expired.length, lapsed: res.lapsed.length, suggestions: res.suggestions.length, proposals: res.proposals.filter((p) => p.id).length });
+        return json({
+          expired: res.expired.length,
+          lapsed: res.lapsed.length,
+          suggestions: res.suggestions.length,
+          proposals: res.proposals.filter((p) => p.id).length,
+        });
       }
       if (url.pathname === "/api/links" && req.method === "GET") return json({ links: await g.links() });
-      if (url.pathname === "/api/inbox" && req.method === "GET") return json({ context: await g.inboxContext(), reasons: REJECT_REASON_TEXT });
+      if (url.pathname === "/api/inbox" && req.method === "GET")
+        return json({ context: await g.inboxContext(), reasons: REJECT_REASON_TEXT });
       if (m && m[2] && m[2] !== "usage" && req.method === "POST") {
         if (m[2] === "reject" && body.reason !== undefined && !(String(body.reason) in REJECT_REASON_TEXT)) return err(400, "bad reason");
-        const n = m[2] === "approve" ? await g.approve(m[1]!) : await g.reject(m[1]!, body.reason === undefined ? undefined : String(body.reason));
+        const n =
+          m[2] === "approve" ? await g.approve(m[1]!) : await g.reject(m[1]!, body.reason === undefined ? undefined : String(body.reason));
         return json(view(n));
       }
       if (m && req.method === "GET") {
@@ -167,7 +222,19 @@ export function createHandler(g: Garuna, token: string, port: number, onShutdown
         if (!g.store.get(m[1]!)) return err(404, "not found");
         if (body.status !== undefined && !STATUSES.includes(body.status)) return err(400, "bad status");
         const strings = (v: unknown) => (Array.isArray(v) ? v.map(String) : undefined);
-        await g.edit(m[1]!, { body: typeof body.body === "string" ? body.body : undefined, scope: typeof body.scope === "string" ? body.scope : undefined, tags: strings(body.tags), when: typeof body.when === "string" ? body.when : undefined, examples: strings(body.examples), not: strings(body.not), triggers: strings(body.triggers) }, "dashboard");
+        await g.edit(
+          m[1]!,
+          {
+            body: typeof body.body === "string" ? body.body : undefined,
+            scope: typeof body.scope === "string" ? body.scope : undefined,
+            tags: strings(body.tags),
+            when: typeof body.when === "string" ? body.when : undefined,
+            examples: strings(body.examples),
+            not: strings(body.not),
+            triggers: strings(body.triggers),
+          },
+          "dashboard",
+        );
         if (body.status) g.store.setStatus(m[1]!, body.status as Status, { via: "dashboard" });
         return json(view(g.store.get(m[1]!)!));
       }
@@ -178,22 +245,45 @@ export function createHandler(g: Garuna, token: string, port: number, onShutdown
       }
       // How one rule scores for a prompt: the dashboard's "try a prompt". Nothing is logged.
       if (url.pathname === "/api/why" && req.method === "POST") {
-        if (typeof body.prompt !== "string" || !body.prompt.trim() || typeof body.id !== "string") return err(400, "prompt and id required");
+        if (typeof body.prompt !== "string" || !body.prompt.trim() || typeof body.id !== "string")
+          return err(400, "prompt and id required");
         const note = g.store.get(body.id);
         if (!note) return err(404, "not found");
         // `draft`: what the rule would be matched with, tried before it is saved.
         const d = (body.draft && typeof body.draft === "object" ? body.draft : {}) as Record<string, unknown>;
         const strings = (v: unknown) => (Array.isArray(v) ? v.map(String).slice(0, 12) : undefined);
-        const draft = Object.fromEntries(Object.entries({ when: typeof d.when === "string" ? d.when : undefined, examples: strings(d.examples), not: strings(d.not), triggers: strings(d.triggers) }).filter(([, v]) => v !== undefined));
+        const draft = Object.fromEntries(
+          Object.entries({
+            when: typeof d.when === "string" ? d.when : undefined,
+            examples: strings(d.examples),
+            not: strings(d.not),
+            triggers: strings(d.triggers),
+          }).filter(([, v]) => v !== undefined),
+        );
         const row = await g.explainNote(body.prompt, note.meta.id, draft);
         const r = g.config.retrieval;
-        return json({ row: row && { cos: row.cos, base: row.base, bonus: row.bonus, shared: row.shared, total: row.z, need: row.need, pass: row.pass, chosen: row.chosen, far: row.cos < r.minScore, trigger: row.trigger, blocked: row.blocked === true } });
+        return json({
+          row: row && {
+            cos: row.cos,
+            base: row.base,
+            bonus: row.bonus,
+            shared: row.shared,
+            total: row.z,
+            need: row.need,
+            pass: row.pass,
+            chosen: row.chosen,
+            far: row.cos < r.minScore,
+            trigger: row.trigger,
+            blocked: row.blocked === true,
+          },
+        });
       }
       if (url.pathname === "/api/events" && req.method === "GET") {
         return json({ events: readEvents(g.store.eventsPath, Math.min(Number(url.searchParams.get("limit") ?? 200), 2000)) });
       }
       if (url.pathname === "/api/suggestions/dismiss" && req.method === "POST") {
-        if (typeof body.id !== "string" || (body.kind !== "unused" && body.kind !== "graduate" && body.kind !== "conflict")) return err(400, "id and kind required");
+        if (typeof body.id !== "string" || (body.kind !== "unused" && body.kind !== "graduate" && body.kind !== "conflict"))
+          return err(400, "id and kind required");
         dismissSuggestion(g.store, body.id, body.kind);
         return json({ ok: true });
       }
@@ -202,7 +292,16 @@ export function createHandler(g: Garuna, token: string, port: number, onShutdown
         const byStatus = Object.fromEntries(STATUSES.map((s) => [s, notes.filter((n) => n.meta.status === s).length]));
         const scopes = [...new Set(notes.map((n) => n.meta.scope))].sort();
         const usage = computeStats(g.store, Number(url.searchParams.get("days") ?? 30), Date.now(), g.config.costs);
-        return json({ byStatus, scopes, errors, storePath: g.config.storePath, embedding: g.embedder.modelId, usage, suggestions: readSuggestions(g.store), tidy: { auto: g.config.tidy.auto, at: g.store.getState<{ at: number }>("tidy-mark")?.at ?? null } });
+        return json({
+          byStatus,
+          scopes,
+          errors,
+          storePath: g.config.storePath,
+          embedding: g.embedder.modelId,
+          usage,
+          suggestions: readSuggestions(g.store),
+          tidy: { auto: g.config.tidy.auto, at: g.store.getState<{ at: number }>("tidy-mark")?.at ?? null },
+        });
       }
       return err(404, "not found");
     } catch (e) {
@@ -219,7 +318,12 @@ export async function serve(opts: ServeOptions = {}): Promise<{ url: string; sto
   let server: ReturnType<typeof Bun.serve>;
   try {
     // Answer first, then go; the model is freed before exit (Bun crashes on teardown otherwise).
-    const shutdown = () => void setTimeout(() => { server.stop(); g.close(); releaseModels().finally(() => process.exit(0)); }, 20);
+    const shutdown = () =>
+      void setTimeout(() => {
+        server.stop();
+        g.close();
+        releaseModels().finally(() => process.exit(0));
+      }, 20);
     server = Bun.serve({ hostname: "127.0.0.1", port, fetch: createHandler(g, token, port, shutdown) });
   } catch (e) {
     if ((e as { code?: string }).code === "EADDRINUSE") {

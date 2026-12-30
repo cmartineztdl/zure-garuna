@@ -26,4 +26,7 @@ writeFileSync(join(dir, "retrieval-translations-es.json"), JSON.stringify(transl
 
 const prompts = [...new Set([...CASES, ...EXTRA_CASES].flatMap((c) => [c.prompt, ...("prev" in c && c.prev ? [c.prev] : [])]))];
 const es = await toSpanish(prompts);
-writeFileSync(join(dir, "retrieval-prompts-es.json"), JSON.stringify(Object.fromEntries(prompts.flatMap((p, i) => (es[i] ? [[p, es[i]]] : []))), null, 1) + "\n");
+writeFileSync(
+  join(dir, "retrieval-prompts-es.json"),
+  JSON.stringify(Object.fromEntries(prompts.flatMap((p, i) => (es[i] ? [[p, es[i]]] : []))), null, 1) + "\n",
+);

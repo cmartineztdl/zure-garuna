@@ -21,7 +21,11 @@ const triggers: Record<string, string[]> = {};
 const BATCH = 20;
 for (let i = 0; i < keys.length; i += BATCH) {
   const batch = keys.slice(i, i + BATCH);
-  const found = await generateSituations(llm, batch.map((k) => all[k]!), langs);
+  const found = await generateSituations(
+    llm,
+    batch.map((k) => all[k]!),
+    langs,
+  );
   batch.forEach((k, j) => {
     result[k] = found[j]!.examples;
     if (found[j]!.triggers) triggers[k] = found[j]!.triggers!;

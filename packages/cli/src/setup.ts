@@ -97,7 +97,9 @@ export async function runSetup(opts: SetupOptions, io: SetupIO): Promise<boolean
   if (claude) {
     const status = claudeStatus();
     if (status === "plugin") out("     Claude Code  already connected (plugin)");
-    else if (await io.confirm(status === "settings" ? "Claude Code is connected. Refresh its hooks?" : "Claude Code found. Connect it?", true)) {
+    else if (
+      await io.confirm(status === "settings" ? "Claude Code is connected. Refresh its hooks?" : "Claude Code found. Connect it?", true)
+    ) {
       const { path, backup } = installClaude();
       out(`     Claude Code  connected: hooks in ${path}${backup ? ` (backup: ${backup})` : ""}`);
     } else out("     Claude Code  skipped");

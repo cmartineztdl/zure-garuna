@@ -4,9 +4,21 @@
   "license": "MIT",
   "type": "module",
   "main": "src/plugin.ts",
-  "exports": { ".": "./src/plugin.ts", "./server": "./src/plugin.ts" },
-  "dependencies": { "@zure-garuna/core": "workspace:*" },
-  "peerDependencies": { "@opencode/plugin": ">=2" },
-  "devDependencies": { "@opencode/plugin": "^2.6.6" },
-  "scripts": { "test": "bun test", "typecheck": "tsc --noEmit" }
+  "exports": {
+    ".": "./src/plugin.ts",
+    "./server": "./src/plugin.ts"
+  },
+  "dependencies": {
+    "@zure-garuna/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@opencode/plugin": ">=2"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "^2.6.6"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  }
 }

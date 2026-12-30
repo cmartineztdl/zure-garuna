@@ -49,7 +49,8 @@ describe("server security", () => {
 
   test("a login code is only given to who has the token, and works once", async () => {
     const { call } = setup();
-    const login = (code: unknown, host?: string) => call("/api/login", { method: "POST", token: null, host, body: JSON.stringify({ code }) });
+    const login = (code: unknown, host?: string) =>
+      call("/api/login", { method: "POST", token: null, host, body: JSON.stringify({ code }) });
     expect((await call("/api/login-code", { method: "POST", token: null })).status).toBe(401);
     const { code } = await (await call("/api/login-code", { method: "POST" })).json();
     expect((await login(code, "evil.example")).status).toBe(403);
@@ -91,26 +92,38 @@ describe("server security", () => {
 describe("server api", () => {
   test("add, list, edit, approve/reject, restore, search, events, stats", async () => {
     const { g, call } = setup();
-    const created = await (await call("/api/notes", { method: "POST", body: JSON.stringify({ body: "Use bun test for unit tests.", tags: ["testing"] }) })).json();
+    const created = await (
+      await call("/api/notes", { method: "POST", body: JSON.stringify({ body: "Use bun test for unit tests.", tags: ["testing"] }) })
+    ).json();
     expect(created.meta.status).toBe("active");
 
     const inbox = g.store.create({ body: "Prefer small PRs.", scope: "global", status: "inbox" });
     expect((await (await call("/api/notes?status=inbox")).json()).notes).toHaveLength(1);
     expect((await (await call(`/api/notes/${inbox.meta.id}/approve`, { method: "POST" })).json()).meta.status).toBe("active");
 
-    const edited = await (await call(`/api/notes/${created.meta.id}`, { method: "PATCH", body: JSON.stringify({ body: "Use bun test, never jest." }) })).json();
+    const edited = await (
+      await call(`/api/notes/${created.meta.id}`, { method: "PATCH", body: JSON.stringify({ body: "Use bun test, never jest." }) })
+    ).json();
     expect(edited.body).toBe("Use bun test, never jest.");
     expect(edited.meta.tags).toEqual(["testing"]);
 
     await call(`/api/notes/${created.meta.id}/reject`, { method: "POST" });
-    const restored = await (await call(`/api/notes/${created.meta.id}`, { method: "PATCH", body: JSON.stringify({ status: "active" }) })).json();
+    const restored = await (
+      await call(`/api/notes/${created.meta.id}`, { method: "PATCH", body: JSON.stringify({ status: "active" }) })
+    ).json();
     expect(restored.meta.status).toBe("active");
-    expect((await call(`/api/notes/${created.meta.id}`, { method: "PATCH", body: JSON.stringify({ status: "deleted" }) })).status).toBe(400);
+    expect((await call(`/api/notes/${created.meta.id}`, { method: "PATCH", body: JSON.stringify({ status: "deleted" }) })).status).toBe(
+      400,
+    );
 
     const hits = (await (await call("/api/search", { method: "POST", body: JSON.stringify({ query: "bun test jest" }) })).json()).hits;
     expect(hits[0].id).toBe(created.meta.id);
 
-    const why = (await (await call("/api/why", { method: "POST", body: JSON.stringify({ prompt: "run unit tests with bun", id: created.meta.id }) })).json()).row;
+    const why = (
+      await (
+        await call("/api/why", { method: "POST", body: JSON.stringify({ prompt: "run unit tests with bun", id: created.meta.id }) })
+      ).json()
+    ).row;
     expect(why.total).toBeCloseTo(why.base + why.bonus);
     expect(why.shared.length).toBeGreaterThan(0);
     expect((await call("/api/why", { method: "POST", body: JSON.stringify({ prompt: "x", id: "nope" }) })).status).toBe(404);
@@ -121,13 +134,24 @@ describe("server api", () => {
     expect((await call("/api/shutdown", { method: "POST" })).status).toBe(404);
     let asked = 0;
     const stoppable = createHandler(g, TOKEN, PORT, () => void asked++);
-    const stop = (token: string) => stoppable(new Request(`http://127.0.0.1:${PORT}/api/shutdown`, { method: "POST", headers: { host: `127.0.0.1:${PORT}`, "x-garuna-token": token } }));
+    const stop = (token: string) =>
+      stoppable(
+        new Request(`http://127.0.0.1:${PORT}/api/shutdown`, {
+          method: "POST",
+          headers: { host: `127.0.0.1:${PORT}`, "x-garuna-token": token },
+        }),
+      );
     expect((await stop("wrong")).status).toBe(401);
     expect(asked).toBe(0);
     expect((await stop(TOKEN)).status).toBe(200);
     expect(asked).toBe(1);
 
-    const inj = await (await call("/api/inject", { method: "POST", body: JSON.stringify({ prompt: "run unit tests with bun", cwd: tempDir(), agent: "test" }) })).json();
+    const inj = await (
+      await call("/api/inject", {
+        method: "POST",
+        body: JSON.stringify({ prompt: "run unit tests with bun", cwd: tempDir(), agent: "test" }),
+      })
+    ).json();
     expect(inj.block).toContain("never jest");
 
     const events = (await (await call("/api/events")).json()).events;
@@ -157,7 +181,9 @@ describe("usage and actions", () => {
     const n = g.store.create({ body: "Run tests with bun test, never npm test.", scope: "global" });
     const body = (o: unknown) => ({ method: "POST", body: JSON.stringify(o) });
     await call("/api/inject", body({ prompt: "run npm test", cwd: "/tmp", agent: "claude-code", session: "s1" }));
-    const act = await (await call("/api/action", body({ tool: "Bash", input: { command: "npm test" }, cwd: "/tmp", agent: "claude-code", session: "s2" }))).json();
+    const act = await (
+      await call("/api/action", body({ tool: "Bash", input: { command: "npm test" }, cwd: "/tmp", agent: "claude-code", session: "s2" }))
+    ).json();
     expect(act).toMatchObject({ hold: false, block: expect.stringContaining("bun test") });
     expect((await call("/api/action", body({ tool: "Bash" }))).status).toBe(400);
 
@@ -176,9 +202,13 @@ describe("usage and actions", () => {
     const n = g.store.create({ body: "Old rule.", scope: "global" });
     g.store.setState("suggestions", { items: [{ id: n.meta.id, kind: "unused", detail: "Never injected in 100 days." }] });
     expect((await (await call("/api/stats")).json()).suggestions).toHaveLength(1);
-    expect((await call("/api/suggestions/dismiss", { method: "POST", body: JSON.stringify({ id: n.meta.id, kind: "unused" }) })).status).toBe(200);
+    expect(
+      (await call("/api/suggestions/dismiss", { method: "POST", body: JSON.stringify({ id: n.meta.id, kind: "unused" }) })).status,
+    ).toBe(200);
     expect((await (await call("/api/stats")).json()).suggestions).toHaveLength(0);
-    expect((await call("/api/suggestions/dismiss", { method: "POST", body: JSON.stringify({ id: n.meta.id, kind: "nope" }) })).status).toBe(400);
+    expect((await call("/api/suggestions/dismiss", { method: "POST", body: JSON.stringify({ id: n.meta.id, kind: "nope" }) })).status).toBe(
+      400,
+    );
     const res = await (await call(`/api/notes/${n.meta.id}`, { method: "PATCH", body: JSON.stringify({ status: "archived" }) })).json();
     expect(res.meta.status).toBe("archived");
     expect((await (await call("/api/stats")).json()).byStatus.archived).toBe(1);
@@ -188,7 +218,12 @@ describe("usage and actions", () => {
     const { g, call } = setup();
     const a = g.store.create({ body: "Show a draft before writing to Jira.", scope: "global" });
     const b = g.store.create({ body: "Before any Jira edit, show the draft and wait for a yes.", scope: "global" });
-    const merged = g.store.create({ body: "Before any Jira change, show a draft and wait for a yes.", scope: "global", status: "inbox", supersedes: [a.meta.id, b.meta.id] });
+    const merged = g.store.create({
+      body: "Before any Jira change, show a draft and wait for a yes.",
+      scope: "global",
+      status: "inbox",
+      supersedes: [a.meta.id, b.meta.id],
+    });
     await call(`/api/notes/${merged.meta.id}/approve`, { method: "POST" });
     expect(g.store.get(a.meta.id)!.meta.status).toBe("superseded");
 
@@ -216,26 +251,35 @@ describe("usage and actions", () => {
     const b = g.store.create({ body: "Use :ruby: in PR posts, :react: for mobile.", scope: "project:x/y" });
     g.store.setState("suggestions", { items: [{ id: a.meta.id, kind: "conflict", other: b.meta.id, detail: "They disagree." }] });
 
-    const kept = await (await call("/api/combine", { method: "POST", body: JSON.stringify({ ids: [a.meta.id, b.meta.id], keep: b.meta.id }) })).json();
+    const kept = await (
+      await call("/api/combine", { method: "POST", body: JSON.stringify({ ids: [a.meta.id, b.meta.id], keep: b.meta.id }) })
+    ).json();
     expect(kept.meta.id).toBe(b.meta.id);
     expect(g.store.get(a.meta.id)!.meta.status).toBe("archived");
     expect(g.store.get(b.meta.id)!.meta.status).toBe("active");
     expect((await (await call("/api/stats")).json()).suggestions).toHaveLength(0);
 
     const c = g.store.create({ body: "Put the review request below the PR line.", scope: "project:x/y" });
-    const one = await (await call("/api/combine", { method: "POST", body: JSON.stringify({ ids: [b.meta.id, c.meta.id], text: "One rule for PR posts." }) })).json();
+    const one = await (
+      await call("/api/combine", { method: "POST", body: JSON.stringify({ ids: [b.meta.id, c.meta.id], text: "One rule for PR posts." }) })
+    ).json();
     expect(one.meta).toMatchObject({ status: "active", scope: "project:x/y" });
     expect(one.meta.supersedes.sort()).toEqual([b.meta.id, c.meta.id].sort());
     expect(g.store.get(c.meta.id)!.meta).toMatchObject({ status: "superseded", superseded_by: one.meta.id });
     expect((await call("/api/combine", { method: "POST", body: JSON.stringify({ ids: [one.meta.id], text: "x" }) })).status).toBe(500);
-    expect((await call("/api/combine/propose", { method: "POST", body: JSON.stringify({ ids: [one.meta.id, a.meta.id] }) })).status).toBe(500); // no model in tests
+    expect((await call("/api/combine/propose", { method: "POST", body: JSON.stringify({ ids: [one.meta.id, a.meta.id] }) })).status).toBe(
+      500,
+    ); // no model in tests
   });
 
   test("pulse reports what was injected since the last look, and nothing older", async () => {
     const { g, call } = setup();
     const n = g.store.create({ body: "Run unit tests with bun test not jest.", scope: "global" });
     const before = Date.now() - 1;
-    await call("/api/inject", { method: "POST", body: JSON.stringify({ prompt: "run the unit tests with jest", cwd: "/tmp", agent: "claude-code", session: "s1" }) });
+    await call("/api/inject", {
+      method: "POST",
+      body: JSON.stringify({ prompt: "run the unit tests with jest", cwd: "/tmp", agent: "claude-code", session: "s1" }),
+    });
     const first = await (await call(`/api/pulse?since=${before}`)).json();
     expect(first.fired).toMatchObject([{ id: n.meta.id, agent: "claude-code", via: "prompt" }]);
     expect((await (await call(`/api/pulse?since=${first.now}`)).json()).fired).toEqual([]);
@@ -257,14 +301,23 @@ describe("review and matching", () => {
   test("what a rule is matched with is edited apart from its text, and a draft is tried without saving", async () => {
     const { g, call } = setup();
     const n = g.store.create({ body: "Show the draft and wait for a yes.", scope: "global", status: "inbox" });
-    const why = async (draft?: unknown) => (await (await call("/api/why", body({ prompt: "create a ticket in jira", id: n.meta.id, draft }))).json()).row;
+    const why = async (draft?: unknown) =>
+      (await (await call("/api/why", body({ prompt: "create a ticket in jira", id: n.meta.id, draft }))).json()).row;
     expect((await why()).pass).toBe(false);
     expect((await why({ when: "create or edit a ticket in jira" })).pass).toBe(true);
     expect(await why({ triggers: ["jira"] })).toMatchObject({ trigger: "jira", chosen: true });
     expect(g.store.get(n.meta.id)!.meta.when).toBeUndefined();
 
-    const saved = await (await call(`/api/notes/${n.meta.id}`, body({ when: "create or edit a ticket in jira", not: ["read a ticket"], triggers: ["acli"] }, "PATCH"))).json();
-    expect(saved).toMatchObject({ body: "Show the draft and wait for a yes.", meta: { when: "create or edit a ticket in jira", not: ["read a ticket"], triggers: ["acli"] } });
+    const saved = await (
+      await call(
+        `/api/notes/${n.meta.id}`,
+        body({ when: "create or edit a ticket in jira", not: ["read a ticket"], triggers: ["acli"] }, "PATCH"),
+      )
+    ).json();
+    expect(saved).toMatchObject({
+      body: "Show the draft and wait for a yes.",
+      meta: { when: "create or edit a ticket in jira", not: ["read a ticket"], triggers: ["acli"] },
+    });
     expect((await why()).pass).toBe(true);
   });
 

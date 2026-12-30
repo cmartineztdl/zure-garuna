@@ -54,7 +54,10 @@ export class LocalEmbedder implements Embedder {
     loaded.add(this.pipe);
     const pipe = await this.pipe;
     const prefix = this.modelId.includes("e5") ? `${kind}: ` : "";
-    const out = await pipe(texts.map((t) => prefix + t), { pooling: "mean", normalize: true });
+    const out = await pipe(
+      texts.map((t) => prefix + t),
+      { pooling: "mean", normalize: true },
+    );
     const data = out.data as Float32Array;
     const dim = out.dims[1] as number;
     return texts.map((_, i) => data.slice(i * dim, (i + 1) * dim));

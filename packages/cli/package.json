@@ -4,7 +4,9 @@
   "description": "Shared, inspectable memory for coding agents (Claude Code, OpenCode).",
   "license": "MIT",
   "type": "module",
-  "bin": { "garuna": "src/index.ts" },
+  "bin": {
+    "garuna": "src/index.ts"
+  },
   "dependencies": {
     "@zure-garuna/core": "workspace:*",
     "@zure-garuna/adapter-claude": "workspace:*",
@@ -12,6 +14,11 @@
     "@zure-garuna/web": "workspace:*",
     "@zure-garuna/tui": "workspace:*"
   },
-  "engines": { "bun": ">=1.3" },
-  "scripts": { "test": "bun test", "typecheck": "tsc --noEmit" }
+  "engines": {
+    "bun": ">=1.3"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  }
 }

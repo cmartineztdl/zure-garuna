@@ -56,7 +56,13 @@ function tabItems(state: TuiState, notes: StoredNote[], usage: Record<string, No
 }
 
 /** Pure render: state + notes → screen text (tested without a terminal). */
-export function renderScreen(state: TuiState, notes: StoredNote[], cols: number, rows: number, usage: Record<string, NoteUsage> = {}): string {
+export function renderScreen(
+  state: TuiState,
+  notes: StoredNote[],
+  cols: number,
+  rows: number,
+  usage: Record<string, NoteUsage> = {},
+): string {
   const tabs = TABS.map((t, i) => {
     const label = ` ${t[0]!.toUpperCase()}${t.slice(1)} (${notes.filter((n) => n.meta.status === t).length}) `;
     return i === state.tab ? c.onWood(label) : c.stone(label);
@@ -68,11 +74,20 @@ export function renderScreen(state: TuiState, notes: StoredNote[], cols: number,
   if (state.detail && items[state.cursor]) {
     const n = items[state.cursor]!;
     lines.push(...wrap(n.body, width).map((l) => "  " + l), "");
-    for (const [language, t] of Object.entries(n.meta.translations ?? {})) if (t.text) lines.push(c.stone(`  ${language} (to find it, never given to the agent)`), ...wrap(t.text, width).map((l) => "  " + l), "");
+    for (const [language, t] of Object.entries(n.meta.translations ?? {}))
+      if (t.text)
+        lines.push(c.stone(`  ${language} (to find it, never given to the agent)`), ...wrap(t.text, width).map((l) => "  " + l), "");
     const s = n.meta.source;
     const u = usage[n.meta.id];
     for (const [k, v] of [
-      ["injected", u ? `${u.total} times (7 days: ${u.d7}, 30 days: ${u.d30}) in ${u.sessions} sessions · last ${u.last.slice(0, 10)}` : n.meta.status === "active" ? "never" : ""],
+      [
+        "injected",
+        u
+          ? `${u.total} times (7 days: ${u.d7}, 30 days: ${u.d30}) in ${u.sessions} sessions · last ${u.last.slice(0, 10)}`
+          : n.meta.status === "active"
+            ? "never"
+            : "",
+      ],
       ["routes", u ? `prompt ${u.prompt} · action ${u.action} · session start ${u.session}` : ""],
       ["why", n.meta.reason ?? ""],
       ["turned down", n.meta.rejected_reason ?? ""],
@@ -166,7 +181,7 @@ export async function runTui(g: Garuna = Garuna.open({ llm: null })): Promise<vo
         return draw();
       }
       if (k === "q" || k === "\x03") return quit();
-      if (k === "\x1b" || k === "\x1b[D" && state.detail) state.detail = false;
+      if (k === "\x1b" || (k === "\x1b[D" && state.detail)) state.detail = false;
       else if (k === "\x1b[C" || k === "\t") (state.tab = (state.tab + 1) % TABS.length), (state.cursor = 0), (state.detail = false);
       else if (k === "\x1b[D") (state.tab = (state.tab + TABS.length - 1) % TABS.length), (state.cursor = 0);
       else if (k === "\x1b[B" || k === "j") state.cursor++;

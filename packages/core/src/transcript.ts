@@ -36,7 +36,12 @@ const REJECTED = "The user doesn't want to proceed with this tool use";
 
 /** A tool result that records the user refusing a tool call, with their feedback when given. */
 export function rejectionNote(content: unknown): string | null {
-  const text = typeof content === "string" ? content : Array.isArray(content) ? content.map((p: any) => (typeof p?.text === "string" ? p.text : "")).join("\n") : "";
+  const text =
+    typeof content === "string"
+      ? content
+      : Array.isArray(content)
+        ? content.map((p: any) => (typeof p?.text === "string" ? p.text : "")).join("\n")
+        : "";
   if (!text.startsWith(REJECTED)) return null;
   const said = /the user said:\s*([\s\S]*)$/i.exec(text)?.[1]?.trim();
   return said ? `[user rejected the tool call: ${said}]` : "[user rejected the tool call]";
@@ -44,12 +49,21 @@ export function rejectionNote(content: unknown): string | null {
 
 /** One line for an action that ended in an error: what failed is what a discovery is made of. */
 export function failureNote(content: unknown): string | null {
-  const text = typeof content === "string" ? content : Array.isArray(content) ? content.map((p: any) => (typeof p?.text === "string" ? p.text : "")).join("\n") : "";
+  const text =
+    typeof content === "string"
+      ? content
+      : Array.isArray(content)
+        ? content.map((p: any) => (typeof p?.text === "string" ? p.text : "")).join("\n")
+        : "";
   // The most telling line is usually the first one that names an error, else the last one.
-  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
   // A bare exit status says nothing about what went wrong.
   if (!lines.length || (lines.length === 1 && /^exit code \d+$/i.test(lines[0]!))) return null;
-  const line = lines.find((l) => /error|fail|denied|not found|cannot|refus|invalid|unauthori[sz]ed|forbidden|timed? ?out/i.test(l)) ?? lines.at(-1)!;
+  const line =
+    lines.find((l) => /error|fail|denied|not found|cannot|refus|invalid|unauthori[sz]ed|forbidden|timed? ?out/i.test(l)) ?? lines.at(-1)!;
   return `[failed: ${oneLine(line, 200)}]`;
 }
 

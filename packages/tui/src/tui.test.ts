@@ -31,7 +31,8 @@ test("shows how often each note was injected, and can sort by it", async () => {
   const g = Garuna.open({ config: ConfigSchema.parse({ storePath: tempDir() }), embedder: new FakeEmbedder(), llm: null });
   g.store.create({ body: "Rarely needed rule.", scope: "global" });
   const often = g.store.create({ body: "Often needed rule.", scope: "global" });
-  for (const session of ["a", "b", "c"]) g.store.log({ type: "injected", agent: "claude-code", session, hits: [{ id: often.meta.id, score: 0.9 }] });
+  for (const session of ["a", "b", "c"])
+    g.store.log({ type: "injected", agent: "claude-code", session, hits: [{ id: often.meta.id, score: 0.9 }] });
   const notes = g.store.list().notes;
   const usage = usageByNote(g.store);
 

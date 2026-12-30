@@ -82,7 +82,14 @@ function calibrate(v: Float32Array, background: Float32Array[]): [number, number
 }
 
 type Extra = Pick<IndexedNote, "from" | "match" | "triggers">;
-const partsOf = (n: StoredNote): MatchParts => ({ body: n.body, when: n.meta.when, examples: n.meta.examples, not: n.meta.not, triggers: n.meta.triggers, translations: n.meta.translations });
+const partsOf = (n: StoredNote): MatchParts => ({
+  body: n.body,
+  when: n.meta.when,
+  examples: n.meta.examples,
+  not: n.meta.not,
+  triggers: n.meta.triggers,
+  translations: n.meta.translations,
+});
 const translated = (p: MatchParts) => Object.values(p.translations ?? {});
 const translatedTexts = (p: MatchParts) => (p.when?.trim() ? [] : clean(translated(p).map((t) => t.text ?? "")));
 /** Texts embedded for matching, in order: rule text, `when`, examples. */
@@ -146,7 +153,10 @@ export class NoteIndex {
   async sync(): Promise<SyncResult> {
     const { notes, errors } = this.store.list();
     const existing = new Map(
-      this.db.query<{ id: string; hash: string }, []>("SELECT id, hash FROM notes").all().map((r) => [r.id, r.hash]),
+      this.db
+        .query<{ id: string; hash: string }, []>("SELECT id, hash FROM notes")
+        .all()
+        .map((r) => [r.id, r.hash]),
     );
     const stale: StoredNote[] = notes.filter((n) => existing.get(n.meta.id) !== n.hash);
     const parts = stale.map((n) => partsOf(n));
@@ -165,7 +175,18 @@ export class NoteIndex {
         o += texts[i]!.length;
         const p = parts[i]!;
         const vs = all.slice(0, positives(p).length);
-        upsert.run(n.meta.id, n.meta.scope, n.meta.status, JSON.stringify(n.meta.tags), n.body, n.hash, toBlob(vs), JSON.stringify(vs.map((v) => calibrate(v, bg))), toBlob(all.slice(vs.length)), JSON.stringify(extraOf(p)));
+        upsert.run(
+          n.meta.id,
+          n.meta.scope,
+          n.meta.status,
+          JSON.stringify(n.meta.tags),
+          n.body,
+          n.hash,
+          toBlob(vs),
+          JSON.stringify(vs.map((v) => calibrate(v, bg))),
+          toBlob(all.slice(vs.length)),
+          JSON.stringify(extraOf(p)),
+        );
       });
       for (const id of gone) this.db.query("DELETE FROM notes WHERE id = ?").run(id);
     })();
@@ -183,9 +204,21 @@ export class NoteIndex {
     const rows = this.db
       .query<{ id: string; hash: string }, string[]>(`SELECT id, hash FROM notes WHERE scope IN (${sp}) AND status IN (${st})`)
       .all(...scopes, ...statuses);
-    const full = this.db.query<{ id: string; scope: string; status: Status; tags: string; body: string; hash: string; vectors: Uint8Array; cal: string; neg: Uint8Array; extra: string }, [string]>(
-      "SELECT id, scope, status, tags, body, hash, vectors, cal, neg, extra FROM notes WHERE id = ?",
-    );
+    const full = this.db.query<
+      {
+        id: string;
+        scope: string;
+        status: Status;
+        tags: string;
+        body: string;
+        hash: string;
+        vectors: Uint8Array;
+        cal: string;
+        neg: Uint8Array;
+        extra: string;
+      },
+      [string]
+    >("SELECT id, scope, status, tags, body, hash, vectors, cal, neg, extra FROM notes WHERE id = ?");
     const out: IndexedNote[] = [];
     for (const { id, hash } of rows) {
       const hit = this.decoded.get(id);
@@ -196,7 +229,18 @@ export class NoteIndex {
       const r = full.get(id);
       if (!r) continue;
       const vectors = fromBlob(r.vectors, this.embedder.dim);
-      const note: IndexedNote = { id: r.id, scope: r.scope, status: r.status, body: r.body, tags: JSON.parse(r.tags) as string[], vector: vectors[0]!, vectors, cal: JSON.parse(r.cal) as [number, number][], neg: fromBlob(r.neg, this.embedder.dim), ...(JSON.parse(r.extra) as Extra) };
+      const note: IndexedNote = {
+        id: r.id,
+        scope: r.scope,
+        status: r.status,
+        body: r.body,
+        tags: JSON.parse(r.tags) as string[],
+        vector: vectors[0]!,
+        vectors,
+        cal: JSON.parse(r.cal) as [number, number][],
+        neg: fromBlob(r.neg, this.embedder.dim),
+        ...(JSON.parse(r.extra) as Extra),
+      };
       this.decoded.set(id, { hash: r.hash, note });
       out.push(note);
     }
@@ -224,7 +268,9 @@ export class NoteIndex {
       for (let k = 0; k < dim; k++) c += vector[k]! * v[k]!;
       return c;
     };
-    const pool = override ? [...this.candidates(scopes, statuses).filter((n) => n.id !== override.id), override] : this.candidates(scopes, statuses);
+    const pool = override
+      ? [...this.candidates(scopes, statuses).filter((n) => n.id !== override.id), override]
+      : this.candidates(scopes, statuses);
     for (const note of pool) {
       let best = -1;
       let cal = Number.NEGATIVE_INFINITY;
@@ -251,7 +297,15 @@ export class NoteIndex {
     const all = await this.embedder.embed([...pos, ...clean(p.not)], "query");
     const bg = await this.backgroundVectors();
     const vectors = all.slice(0, pos.length);
-    return { ...base, body: p.body, vector: vectors[0]!, vectors, cal: vectors.map((v) => calibrate(v, bg)), neg: all.slice(pos.length), ...extraOf(p) };
+    return {
+      ...base,
+      body: p.body,
+      vector: vectors[0]!,
+      vectors,
+      cal: vectors.map((v) => calibrate(v, bg)),
+      neg: all.slice(pos.length),
+      ...extraOf(p),
+    };
   }
 
   close(): void {
