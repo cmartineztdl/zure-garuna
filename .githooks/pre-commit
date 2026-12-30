@@ -1,0 +1,5 @@
+#!/bin/sh
+# Fast checks before each commit; CI runs everything. Turned on by `bun install` (see "prepare").
+set -e
+bunx biome check --staged --error-on-warnings --no-errors-on-unmatched
+bun run typecheck >/dev/null || { bun run typecheck; exit 1; }

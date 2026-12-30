@@ -428,3 +428,8 @@ describe("learn + inject end to end", () => {
     expect(llm.calls).toHaveLength(0);
   });
 });
+
+test("a transcript line that is JSON but not a message is skipped", () => {
+  const said = JSON.stringify({ type: "user", message: { role: "user", content: [null, { type: "text", text: "use bun" }] } });
+  expect(parseClaudeTranscript(["null", "3", '"x"', said].join("\n"))).toEqual([{ role: "user", text: "use bun" }]);
+});

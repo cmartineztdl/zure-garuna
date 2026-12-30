@@ -410,6 +410,7 @@ export function takeLearnedNotice(store: Store): string {
   const key = "notice-mark";
   const mark = store.getState<{ created: string }>(key)?.created;
   const notes = store.list().notes;
+  // biome-ignore lint/complexity/useMathMinMax: dates as text, Math.max would give NaN
   const newest = notes.reduce((m, n) => (n.meta.created > m ? n.meta.created : m), "1970-01-01T00:00:00.000Z");
   store.setState(key, { created: newest });
   if (mark === undefined) return ""; // first run: existing notes are not news

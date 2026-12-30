@@ -5,14 +5,14 @@ import {
   dismissSuggestion,
   ensureToken,
   Garuna,
-  releaseModels,
-  VERSION,
   noteHistory,
-  readSuggestions,
   REJECT_REASON_TEXT,
-  type Status,
+  readSuggestions,
+  releaseModels,
   STATUSES,
+  type Status,
   type StoredNote,
+  VERSION,
 } from "@zure-garuna/core";
 
 const HTML_PATH = new URL("./dashboard.html", import.meta.url);
@@ -108,6 +108,7 @@ export function createHandler(g: Garuna, token: string, port: number, onShutdown
     if (url.pathname === "/api/login-code" && req.method === "POST") return json({ code: codes.issue() });
 
     try {
+      // biome-ignore lint/suspicious/noExplicitAny: replaced by schemas in the next change to this file
       const body = req.method === "GET" ? {} : ((await req.json().catch(() => ({}))) as Record<string, any>);
       const m = /^\/api\/notes\/([0-9A-Za-z_-]+)(?:\/(approve|reject|usage|undo))?$/.exec(url.pathname);
 
@@ -208,7 +209,7 @@ export function createHandler(g: Garuna, token: string, port: number, onShutdown
       if (url.pathname === "/api/links" && req.method === "GET") return json({ links: await g.links() });
       if (url.pathname === "/api/inbox" && req.method === "GET")
         return json({ context: await g.inboxContext(), reasons: REJECT_REASON_TEXT });
-      if (m && m[2] && m[2] !== "usage" && req.method === "POST") {
+      if (m?.[2] && m[2] !== "usage" && req.method === "POST") {
         if (m[2] === "reject" && body.reason !== undefined && !(String(body.reason) in REJECT_REASON_TEXT)) return err(400, "bad reason");
         const n =
           m[2] === "approve" ? await g.approve(m[1]!) : await g.reject(m[1]!, body.reason === undefined ? undefined : String(body.reason));
@@ -333,7 +334,9 @@ export async function serve(opts: ServeOptions = {}): Promise<{ url: string; sto
     throw e;
   }
   // Warm the embedding model so the first hook call is fast.
-  g.embedder.embed(["warmup"], "query").catch(() => {});
+  g.embedder.embed(["warmup"], "query").catch(() => {
+    // Without a model, retrieval reports it on the first real call.
+  });
   const url = `http://127.0.0.1:${port}/`;
   if (!opts.quiet) console.log(`garuna server → ${url} (open the dashboard with: garuna ui)`);
   return {

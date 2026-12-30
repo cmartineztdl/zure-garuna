@@ -9,11 +9,11 @@ import {
   judge,
   type Lesson,
   type LLM,
-  translateRules,
   type TurnedDown,
+  translateRules,
 } from "./extract";
-import { REJECT_REASON_TEXT, type RejectReason } from "./note";
 import type { NoteIndex } from "./index-db";
+import { REJECT_REASON_TEXT, type RejectReason } from "./note";
 import { redact } from "./privacy";
 import type { Store, StoredNote } from "./store";
 import { renderWindows, type Turn } from "./transcript";

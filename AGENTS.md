@@ -18,7 +18,8 @@ the doc in the same change and say so.
   equivalent exists (`bun:sqlite`, `Bun.file`, `Bun.spawn`).
 - Bun workspaces monorepo under `packages/`: core, cli, adapter-claude,
   adapter-opencode, web, tui.
-- `bun install` · `bun run test` · `bun run typecheck` ·
+- `bun install` · `bun run test` · `bun run typecheck` · `bun run lint` ·
+  `bun run format` (Biome; applies the safe fixes) ·
   `bun scripts/check-versions.ts` · `bun scripts/build-npm.ts` (the npm
   package users install; it bundles everything and brings its own Bun)
 - Evals (in `packages/core`): `bun run eval:retrieval` (local, free),
@@ -65,4 +66,7 @@ They live in `.claude/skills/`, which Claude Code and OpenCode both discover:
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`…), small PRs.
 - Code, comments, docs and commit messages in English. Memory content can be
   in any language, so retrieval must handle multilingual text.
+- `bun install` turns on `.githooks/pre-commit`: lint on the staged files, then
+  the typecheck. CI runs the same and more. Don't skip it with `--no-verify`.
+- An ignored lint rule (`biome-ignore`) says why. An empty `catch` does too.
 - Prefer tests in `bun test` next to the code (`*.test.ts`).

@@ -182,13 +182,20 @@ export async function runTui(g: Garuna = Garuna.open({ llm: null })): Promise<vo
       }
       if (k === "q" || k === "\x03") return quit();
       if (k === "\x1b" || (k === "\x1b[D" && state.detail)) state.detail = false;
-      else if (k === "\x1b[C" || k === "\t") (state.tab = (state.tab + 1) % TABS.length), (state.cursor = 0), (state.detail = false);
-      else if (k === "\x1b[D") (state.tab = (state.tab + TABS.length - 1) % TABS.length), (state.cursor = 0);
-      else if (k === "\x1b[B" || k === "j") state.cursor++;
+      else if (k === "\x1b[C" || k === "\t") {
+        state.tab = (state.tab + 1) % TABS.length;
+        state.cursor = 0;
+        state.detail = false;
+      } else if (k === "\x1b[D") {
+        state.tab = (state.tab + TABS.length - 1) % TABS.length;
+        state.cursor = 0;
+      } else if (k === "\x1b[B" || k === "j") state.cursor++;
       else if (k === "\x1b[A" || k === "k") state.cursor = Math.max(0, state.cursor - 1);
       else if (k === "\r") state.detail = !state.detail;
-      else if (k === "s") (state.byUse = !state.byUse), (state.cursor = 0);
-      else if (k === "x") return void act(async (id) => g.store.setStatus(id, "archived", { via: "tui" }), "archived");
+      else if (k === "s") {
+        state.byUse = !state.byUse;
+        state.cursor = 0;
+      } else if (k === "x") return void act(async (id) => g.store.setStatus(id, "archived", { via: "tui" }), "archived");
       else if (k === "a") return void act((id) => g.approve(id), "approved");
       else if (k === "r") state.asking = current()?.meta.id;
       else if (k === "u") return void act(async (id) => g.store.setStatus(id, "active", { via: "tui" }), "restored");

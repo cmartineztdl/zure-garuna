@@ -21,7 +21,7 @@ async function toSpanish(texts: string[]): Promise<(string | null)[]> {
 const keys = Object.keys(notes);
 const bodies = await toSpanish(keys.map((k) => notes[k]!));
 const translations: Record<string, { text: string }> = {};
-keys.forEach((k, i) => bodies[i] && (translations[k] = { text: bodies[i]! }));
+for (const [i, k] of keys.entries()) if (bodies[i]) translations[k] = { text: bodies[i] };
 writeFileSync(join(dir, "retrieval-translations-es.json"), JSON.stringify(translations, null, 1) + "\n");
 
 const prompts = [...new Set([...CASES, ...EXTRA_CASES].flatMap((c) => [c.prompt, ...("prev" in c && c.prev ? [c.prev] : [])]))];

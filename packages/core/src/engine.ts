@@ -5,9 +5,9 @@ import { cosine, type Embedder, LocalEmbedder } from "./embed";
 import { createLLM, fixedLanguage, type LLM } from "./extract";
 import { type MatchParts, NoteIndex } from "./index-db";
 import { activate, addExamples, addTranslations, type LearnInput, type LearnResult, learn } from "./learn";
-import { isDenied } from "./privacy";
-import { type Scored, countWords, explain, formatBlock, inject, triggerHit } from "./retrieve";
 import { isExpired, REJECT_REASONS, type RejectReason, type Status } from "./note";
+import { isDenied } from "./privacy";
+import { countWords, explain, formatBlock, inject, type Scored, triggerHit } from "./retrieve";
 import { forgetGiven, givenTo, pruneGiven, recordGiven } from "./sessions";
 import { Store, type StoredNote } from "./store";
 import { clearSuggestions, proposeCombined, type TidyResult, type Translation, tidy, translateNotes } from "./tidy";
@@ -379,9 +379,7 @@ export class Garuna {
    * rules in use that say nearly the same, the other waiting lessons about it, and the closest
    * lesson that was turned down, with why. Closeness is of rule text, as for duplicates.
    */
-  async inboxContext(
-    near = RELATED,
-  ): Promise<
+  async inboxContext(near = RELATED): Promise<
     Record<
       string,
       {

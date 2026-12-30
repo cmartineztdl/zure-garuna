@@ -23,7 +23,9 @@ export async function releaseModels(): Promise<void> {
     loaded.delete(p);
     try {
       await (await p).dispose?.();
-    } catch {}
+    } catch {
+      // It never loaded, so there is nothing to free.
+    }
   }
 }
 

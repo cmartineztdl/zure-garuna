@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { configPath, loadConfig, LocalEmbedder, writeDefaultConfig } from "@zure-garuna/core";
+import { configPath, LocalEmbedder, loadConfig, writeDefaultConfig } from "@zure-garuna/core";
 import { claudeStatus, installClaude, installOpencode } from "./agents";
 
 export interface SetupOptions {

@@ -258,7 +258,17 @@ export async function judge(llm: LLM, newText: string, oldTexts: string[]): Prom
 
 const TIMEOUT_MS = 120_000;
 
-async function postJson(url: string, body: unknown, headers: Record<string, string> = {}): Promise<any> {
+/** The parts of an Ollama or OpenAI-compatible reply that are read. Not checked: each use allows for a missing one. */
+interface Reply {
+  model?: string;
+  message?: { content?: string };
+  choices?: { message?: { content?: string } }[];
+  prompt_eval_count?: number;
+  eval_count?: number;
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+}
+
+async function postJson(url: string, body: unknown, headers: Record<string, string> = {}): Promise<Reply> {
   const res = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json", ...headers },
@@ -266,7 +276,7 @@ async function postJson(url: string, body: unknown, headers: Record<string, stri
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`${url} → HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  return res.json();
+  return (await res.json()) as Reply;
 }
 
 function requireEnv(name: string): string {

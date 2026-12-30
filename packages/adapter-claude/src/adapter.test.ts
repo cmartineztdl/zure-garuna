@@ -111,7 +111,7 @@ describe("session-start sweep", () => {
 test("session-start shows the user what was learned, and gives the model the always-rules", async () => {
   const config = ConfigSchema.parse({ storePath: tempDir() });
   const g = Garuna.open({ config, embedder: new FakeEmbedder(), llm: null });
-  const deps = { config, garuna: () => g, spawn: () => {} };
+  const deps = { config, garuna: () => g, spawn: () => undefined };
   expect(await handleHook("session-start", { source: "startup", cwd: tempDir() }, deps)).toBe(""); // first run sets the marker
   g.store.create({ body: "Answer in Spanish.", scope: "global", tags: ["always"], source: { agent: "opencode" } });
   const out = JSON.parse(await handleHook("session-start", { source: "startup", cwd: tempDir() }, deps));

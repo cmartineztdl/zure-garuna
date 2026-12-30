@@ -20,7 +20,9 @@ function transcriptCwd(path: string): string {
       try {
         const cwd = JSON.parse(line)?.cwd;
         if (typeof cwd === "string" && cwd) return cwd;
-      } catch {}
+      } catch {
+        // Cut off or not JSON: try the next line.
+      }
     }
   } finally {
     closeSync(fd);
@@ -55,7 +57,9 @@ export function listClaudeSessions(opts: { sinceMs?: number; root?: string } = {
         const st = statSync(transcript);
         if (!st.isFile() || (opts.sinceMs && st.mtimeMs < opts.sinceMs)) continue;
         out.push({ session: f.slice(0, -6), transcript, cwd: transcriptCwd(transcript), mtimeMs: st.mtimeMs });
-      } catch {}
+      } catch {
+        // Gone or unreadable: leave it out.
+      }
     }
   }
   return out.sort((a, b) => b.mtimeMs - a.mtimeMs);

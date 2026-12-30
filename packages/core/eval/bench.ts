@@ -47,7 +47,7 @@ for (let i = 0; i < N; i++) {
   });
 }
 const index = new NoteIndex(store, emb, join(dir, "index.sqlite"));
-let t = performance.now();
+const t = performance.now();
 await index.sync();
 console.log(`cold sync (embed ${N} notes): ${(performance.now() - t).toFixed(0)} ms`);
 const times: Record<string, number[]> = { list: [], sync: [], retrieve: [], total: [] };

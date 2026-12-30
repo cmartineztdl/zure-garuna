@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { Plugin } from "@opencode/plugin";
 import {
   callServer,
   finishSession,
@@ -9,11 +10,10 @@ import {
   serverAlive,
   spawnDetached,
   staleSessions,
+  type Turn,
   toolSummary,
   trackSession,
-  type Turn,
 } from "@zure-garuna/core";
-import { Plugin } from "@opencode/plugin";
 
 export const AGENT = "opencode";
 const LEARN_DEBOUNCE_MS = 2 * 60_000;
@@ -119,7 +119,7 @@ export default Plugin.define({
         (up) => {
           if (!up) spawnDetached([bin, "serve", "--quiet"]);
         },
-        () => {},
+        () => undefined,
       );
 
     // 1. Retrieve once per prompt. Never edit event.prompt: edits persist into history.

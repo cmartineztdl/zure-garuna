@@ -2,14 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigSchema } from "./config";
-import { curate, type CurateRule } from "./curate";
+import { type CurateRule, curate } from "./curate";
 import { Garuna } from "./engine";
 import { createLLM, generateSituations, type LLM, modelFor } from "./extract";
 import { addExamples, addTranslations, textMark } from "./learn";
 import { triggerHit } from "./retrieve";
-import { Store } from "./store";
 import { GIVEN_MAX_AGE_MS, givenTo, pruneGiven, recordGiven } from "./sessions";
 import { computeStats, spread } from "./stats";
+import { Store } from "./store";
 import { FakeEmbedder, tempDir } from "./testing";
 
 /** LLM double: lessons for extraction, one relation per OLD rule for the judge, a fixed text for amendments. */
@@ -483,7 +483,10 @@ describe("the curator", () => {
     const asked: string[] = [];
     const counting: LLM = {
       name: "c",
-      complete: async (_s, _u, purpose) => (asked.push(purpose ?? ""), JSON.stringify({ proposals: [] })),
+      complete: async (_s, _u, purpose) => {
+        asked.push(purpose ?? "");
+        return JSON.stringify({ proposals: [] });
+      },
     };
     const g2 = Garuna.open({ config: g.config, embedder: new FakeEmbedder(), llm: counting });
     await g2.tidy();

@@ -1,37 +1,37 @@
 #!/usr/bin/env bun
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { AGENT as CLAUDE_AGENT, HOOK_EVENTS, handleHook, type HookEvent, listClaudeSessions } from "@zure-garuna/adapter-claude";
+import { AGENT as CLAUDE_AGENT, HOOK_EVENTS, type HookEvent, handleHook, listClaudeSessions } from "@zure-garuna/adapter-claude";
 import {
-  configPath,
-  detectContext,
-  Garuna,
   computeStats,
+  configPath,
+  contentStems,
+  dashboardUrl,
+  detectContext,
   failSession,
   finishSession,
+  Garuna,
   isDenied,
   loadConfig,
   noteHistory,
-  tidyDue,
-  usageByNote,
   readClaudeTranscript,
-  scopesFor,
-  serverAlive,
-  serverVersion,
-  stopServer,
-  VERSION,
+  releaseModels,
   STATUSES,
   type Status,
   type StoredNote,
-  writeDefaultConfig,
-  contentStems,
-  releaseModels,
-  dashboardUrl,
+  scopesFor,
+  serverAlive,
   serverUrl,
+  serverVersion,
+  stopServer,
+  type Turn,
+  tidyDue,
+  usageByNote,
+  VERSION,
+  writeDefaultConfig,
 } from "@zure-garuna/core";
 
 import {
@@ -195,7 +195,9 @@ async function main(argv: string[]): Promise<void> {
     let input = {};
     try {
       input = JSON.parse((await readStdin()) || "{}");
-    } catch {}
+    } catch {
+      // Not JSON: handled as an event with no details.
+    }
     const res = await handleHook(event as HookEvent, input);
     if (res) out(res);
     return;
@@ -273,7 +275,7 @@ async function main(argv: string[]): Promise<void> {
       if (lock && Date.now() - lock.at < 10 * 60_000) return out("skipped: already learning from this session");
       g.store.setState(lockKey, { at: Date.now() });
       try {
-        let turns;
+        let turns: Turn[];
         if (o.transcript) turns = readClaudeTranscript(o.transcript);
         else if (o["turns-file"]) {
           turns = JSON.parse(readFileSync(o["turns-file"], "utf8"));
@@ -704,7 +706,7 @@ async function main(argv: string[]): Promise<void> {
         else spawnSync(process.platform === "darwin" ? "open" : "xdg-open", [url]);
       }
       if (!s) return;
-      await new Promise(() => {}); // run until killed
+      await Promise.withResolvers<never>().promise; // run until killed
       return;
     }
 

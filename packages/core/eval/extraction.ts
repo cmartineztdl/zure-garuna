@@ -48,7 +48,7 @@ const notes: string[] = [];
 
 for (const c of CASES) {
   for (let i = 0; i < runs; i++) {
-    let lessons: Lesson[] = [];
+    const lessons: Lesson[] = [];
     try {
       // Same path as learn(): windows of the session, each redacted, lessons pooled.
       const { windows } = renderWindows(c.turns, cfg.learn.maxTranscriptChars, cfg.learn.maxWindows);

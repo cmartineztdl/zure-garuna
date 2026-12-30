@@ -26,7 +26,7 @@ function sandbox(found: string[], answers: Record<string, boolean> = {}, languag
   let warmed = 0;
   const io: SetupIO = {
     out: (l = "") => void lines.push(l),
-    status: () => {},
+    status: () => undefined,
     confirm: async (q, def) => {
       asked.push(q);
       const key = Object.keys(answers).find((k) => q.includes(k));

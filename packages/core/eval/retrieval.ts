@@ -20,8 +20,8 @@ import {
   retrieve,
   Store,
 } from "../src";
-import { ACTION_CASES, SLACK_NOTE } from "./fixtures/retrieval-actions";
 import { CASES, NOTES } from "./fixtures/retrieval";
+import { ACTION_CASES, SLACK_NOTE } from "./fixtures/retrieval-actions";
 import { BASE_OK, CLUSTER_NOTES, DISTRACTORS, EXTRA_CASES } from "./fixtures/retrieval-extended";
 
 const arg = (k: string) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : undefined);

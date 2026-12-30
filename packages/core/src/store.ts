@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { ownerOnly } from "./files";
-import { isExpired, type Kind, type Note, type NoteMeta, NoteParseError, parseNote, serializeNote, type Status } from "./note";
+import { isExpired, type Kind, type Note, type NoteMeta, NoteParseError, parseNote, type Status, serializeNote } from "./note";
 import { ulid } from "./ulid";
 
 export interface StoredNote extends Note {
@@ -132,7 +132,7 @@ export class Store {
   }
 
   /** Applies a change and bumps `updated`; unknown frontmatter keys survive. */
-  update(id: string, change: (n: Note) => Note | void): StoredNote {
+  update(id: string, change: (n: Note) => Note | undefined): StoredNote {
     const cur = this.get(id);
     if (!cur) throw new Error(`note not found: ${id}`);
     const draft: Note = { meta: structuredClone(cur.meta), body: cur.body };
@@ -233,7 +233,9 @@ export class Store {
             if (!line) continue;
             try {
               this.evCache.events.push(JSON.parse(line) as StoreEvent);
-            } catch {}
+            } catch {
+              // Not an event: skipped.
+            }
           }
           this.evCache.offset += end + 1;
         }
