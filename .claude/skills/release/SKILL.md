@@ -74,15 +74,17 @@ Smoke checklist:
 
 ## Releasing
 
-1. All of the following must pass: `bun run test`, `bun run typecheck`,
-   `claude plugin validate`, the version-drift check, and the eval when the
-   extractor or retrieval changed (`extraction-eval`).
+1. CI is green on the commit (lint, types, coverage, retrieval eval, package
+   smoke test, audit), `claude plugin validate` passes, and so does the
+   extraction eval when the extractor changed (`extraction-eval`).
 2. Bump the version in lockstep (every `packages/*/package.json`, the plugin's
    `plugin.json` and the marketplace entry; the CLI reads its version from
    core's `package.json`), and update `CHANGELOG.md` from Conventional
    Commits, with an "Upgrading" section when users have something to do.
-3. Tag `vX.Y.Z`. Publish npm packages through CI with provenance, not from a
-   laptop.
+3. Tag `vX.Y.Z` and push the tag: `.github/workflows/release.yml` checks it
+   and publishes to npm with provenance. It needs npm's trusted publisher set
+   once for this repo, workflow `release.yml` and environment `npm`
+   (npmjs.com → zure-garuna → Settings); there is no npm token to store.
 4. **Ask the user before** publishing to npm, pushing tags, or creating a GitHub
    release. These are public and outward-facing.
 
