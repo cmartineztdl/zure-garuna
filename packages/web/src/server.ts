@@ -89,13 +89,17 @@ export function createHandler(g: Garuna, token: string, port: number, onShutdown
       }
       if (m && m[2] === "usage" && req.method === "GET") return json({ history: noteHistory(g.store, m[1]!) });
       if (m && m[2] === "undo" && req.method === "POST") return json(await g.undoReplace(m[1]!));
+      if (url.pathname === "/api/approve-together" && req.method === "POST") {
+        if (!Array.isArray(body.ids) || body.ids.length < 2) return err(400, "ids required");
+        return json((await g.approveTogether(body.ids.map(String))).map(view));
+      }
       if (url.pathname === "/api/combine/propose" && req.method === "POST") {
         if (!Array.isArray(body.ids) || body.ids.length < 2) return err(400, "ids required");
         return json({ text: await g.proposeCombined(body.ids.map(String)) });
       }
       if (url.pathname === "/api/combine" && req.method === "POST") {
         if (!Array.isArray(body.ids) || (typeof body.keep !== "string" && typeof body.text !== "string")) return err(400, "ids and keep or text required");
-        return json(view(await g.combine(body.ids.map(String), typeof body.keep === "string" ? { keep: body.keep } : { text: body.text })));
+        return json(view(await g.combine(body.ids.map(String), typeof body.keep === "string" ? { keep: body.keep } : { text: body.text, ...(typeof body.scope === "string" ? { scope: body.scope } : {}) })));
       }
       // What was just put into an agent's context, for the dashboard to light up as it happens.
       // The log is shared by every garuna process, so cold hooks and other agents show too.

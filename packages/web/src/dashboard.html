@@ -1209,7 +1209,8 @@ function inboxGroups() {
   const ctx = state.inbox.context || {};
   const top = Object.fromEntries(waiting.map((n) => [n.meta.id, n.meta.id]));
   const find = (id) => (top[id] === id ? id : (top[id] = find(top[id])));
-  for (const n of waiting) for (const x of ctx[n.meta.id]?.inbox || []) if (top[x.id]) top[find(x.id)] = find(n.meta.id);
+  const plain = (id) => !(state.notes.find((x) => x.meta.id === id)?.meta.supersedes || []).length;
+  for (const n of waiting) if (plain(n.meta.id)) for (const x of ctx[n.meta.id]?.inbox || []) if (top[x.id] && plain(x.id)) top[find(x.id)] = find(n.meta.id);
   // Proposals that would replace the same rule are alternatives: one decision, not several.
   const rival = (a, b) => (a.meta.supersedes || []).some((id) => (b.meta.supersedes || []).includes(id));
   for (const a of waiting) for (const b of waiting) if (a !== b && rival(a, b)) top[find(b.meta.id)] = find(a.meta.id);
@@ -1226,21 +1227,27 @@ function inboxTopics() {
   return inboxGroups().map((g) => {
     const cards = g.map((n) => noteCard(n, null, ctx[n.meta.id]));
     const rivals = g.length > 1 && g.every((a) => g.some((b) => a !== b && rival(a, b)));
-    const ids = g.map((n) => n.meta.id);
+    const olds = rivals ? [...new Set(g.flatMap((n) => n.meta.supersedes || []))].map((id) => state.notes.find((x) => x.meta.id === id)).filter((o) => o && o.meta.status === "active") : [];
+    const ids = [...olds.map((o) => o.meta.id), ...g.map((n) => n.meta.id)];
+    const scope = olds.length === 1 ? olds[0].meta.scope : undefined;
     const merge = async (ev) => {
       const btn = ev.currentTarget, box = btn.closest(".merge"); btn.disabled = true; btn.classList.add("loading"); state.busy = true;
-      const wait = h("span", { class: "spin", role: "status" }, `Writing one rule from these ${g.length}… this takes about 10 seconds.`);
+      const wait = h("span", { class: "spin", role: "status" }, "Writing one rule… this takes about 10 seconds.");
       box.append(wait);
       try {
         const ta = h("textarea", { "aria-label": "The one rule to keep" }, (await api("/api/combine/propose", { method: "POST", body: JSON.stringify({ ids }) })).text || g[0].body);
-        box.append(h("div", { class: "choose hold" }, h("div", { class: "muted" }, `Read it and change what you need. Saving puts this one rule in use and moves the ${g.length} lessons to Retired, where you can undo it.`), ta,
-          h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: runThen(() => api("/api/combine", { method: "POST", body: JSON.stringify({ ids, text: ta.value }) })) }, "Save as one rule"), h("button", { class: "btn", onclick: () => render(true) }, "Cancel"))));
+        box.append(h("div", { class: "choose hold" }, h("div", { class: "muted" }, rivals
+            ? `Read it and change what you need. Saving puts this one rule in use${scope ? `, ${scope === "global" ? "everywhere" : `only in ${scopeLabel(scope)}`},` : ""} in place of the rule${olds.length === 1 ? "" : "s"} it changes, and moves the ${g.length} proposals to Retired. You can undo it there.`
+            : `Read it and change what you need. Saving puts this one rule in use and moves the ${g.length} lessons to Retired, where you can undo it.`), ta,
+          h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: runThen(() => api("/api/combine", { method: "POST", body: JSON.stringify({ ids, text: ta.value, scope }) })) }, "Save as one rule"), h("button", { class: "btn", onclick: () => render(true) }, "Cancel"))));
         ta.focus();
       } catch (e) { showError(e); btn.disabled = false; } finally { state.busy = false; wait.remove(); btn.classList.remove("loading"); }
     };
     return g.length > 1
-      ? h("div", { class: "unit topic" }, h("h3", {}, rivals ? [`${g.length} proposals for the same rule`, h("small", {}, "approving one puts the others away")] : `${g.length} lessons about the same thing`),
-          rivals ? null : h("div", { class: "merge" }, h("button", { class: "btn", onclick: merge }, `Write one rule from these ${g.length}`), h("span", { class: "muted" }, "For lessons that add to each other. Or decide on each one below.")),
+      ? h("div", { class: "unit topic" }, h("h3", {}, rivals ? `${g.length} proposals to change the same rule` : `${g.length} lessons about the same thing`),
+          rivals ? h("p", { class: "muted", style: "margin:0 0 10px;font-size:13px" }, "Each one rewrites the rule in use in its own way, so approving one puts the others away. If you want what several of them add, write one rule from all of them. If they are about different things, keep them as separate rules: the rule they change is retired.") : null,
+          h("div", { class: "merge" }, h("button", { class: "btn", onclick: merge }, rivals ? "Write one rule from all of them" : `Write one rule from these ${g.length}`), rivals ? h("button", { class: "btn", title: "Use it when they are about different things. If they repeat the rule they change, you end with rules that overlap.", onclick: runThen(() => api("/api/approve-together", { method: "POST", body: JSON.stringify({ ids: g.map((n) => n.meta.id) }) })) }, g.length === 2 ? "Keep both as separate rules" : `Keep all ${g.length} as separate rules`) : null,
+            h("span", { class: "muted" }, rivals ? "Or approve one below." : "For lessons that add to each other. Or decide on each one below.")),
           cards)
       : h("div", { class: "unit single" }, cards[0]);
   });
