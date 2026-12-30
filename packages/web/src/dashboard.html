@@ -225,6 +225,8 @@
   tr.clickable { cursor: pointer; }
   tr.clickable:hover td { background: var(--accent-soft); }
   .sorter { margin-left: auto; }
+  .where { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .table-wrap { overflow-x: auto; }
   .tag { font-size: 11px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; }
   .score { font-family: var(--mono); }
   .empty { color: var(--muted); padding: 40px 0; text-align: center; }
@@ -641,18 +643,18 @@ function tip(ev, text, wide) {
   tipEl.style.top = (wide ? Math.min(ev.clientY + 16, window.innerHeight - tipEl.offsetHeight - 8) : ev.clientY - 34) + "px";
 }
 
-/** One series (notes injected per day), so one colour and no legend; the table below is the same data. */
+/** One series (rules given per day), so one colour and no legend; the table below is the same data. */
 function dailyChart(daily) {
   const max = Math.max(1, ...daily.map((d) => d.injections));
-  const label = (d) => `${new Date(d.date + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}: ${d.injections} injected · ${d.withHits} of ${d.prompts} prompts got memory`;
+  const label = (d) => `${new Date(d.date + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}: ${d.injections} rules given, ${d.withHits} of ${d.prompts} prompts got one`;
   return h("div", { class: "chart" },
     h("div", { class: "ymax" }, max),
-    h("div", { class: "plot", role: "img", "aria-label": `Notes injected per day over the last ${daily.length} days, at most ${max} in a day` },
+    h("div", { class: "plot", role: "img", "aria-label": `Rules given per day over the last ${daily.length} days, at most ${max} in a day` },
       daily.map((d) => h("div", { class: "col", onmousemove: (ev) => tip(ev, label(d)), onmouseleave: (ev) => tip(ev, "") },
         h("div", { class: "bar", style: `height:${(d.injections / max) * 100}%` })))),
     h("div", { class: "axis" }, h("span", {}, daily[0].date), h("span", {}, daily[Math.floor(daily.length / 2)].date), h("span", {}, "today")),
     h("details", { class: "tbl" }, h("summary", {}, "Show as table"),
-      h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Day"), h("th", { class: "n" }, "Prompts"), h("th", { class: "n" }, "With memory"), h("th", { class: "n" }, "Notes injected"))),
+      h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Day"), h("th", { class: "n" }, "Prompts"), h("th", { class: "n" }, "Got a rule"), h("th", { class: "n" }, "Rules given"))),
         h("tbody", {}, daily.slice().reverse().filter((d) => d.prompts || d.injections).map((d) => h("tr", {}, h("td", {}, d.date), h("td", { class: "n" }, d.prompts), h("td", { class: "n" }, d.withHits), h("td", { class: "n" }, d.injections)))))));
 }
 
@@ -668,37 +670,45 @@ function renderUsage(list) {
   const open = (id) => { state.tab = "active"; state.view = "list"; state.sel = id; state.open[id] = true; state.hits = null; render(); };
 
   const rows = active.map((n) => ({ n, u: us.perNote[n.meta.id] })).sort((a, b) => (b.u?.total ?? 0) - (a.u?.total ?? 0) || (a.n.meta.id < b.n.meta.id ? 1 : -1));
-  const ineff = Object.fromEntries(us.ineffective.map((x) => [x.id, x.count]));
-  const noteRow = ({ n, u }) => h("tr", { class: "clickable", title: "Open this note and its history", onclick: () => open(n.meta.id) },
-    h("td", {}, n.body.length > 110 ? n.body.slice(0, 110) + "…" : n.body, ineff[n.meta.id] ? h("div", { style: "color:var(--warn)" }, `⚠ corrected again ${ineff[n.meta.id]}× while injected`) : null),
-    h("td", {}, h("span", { class: "pill" }, n.meta.scope.split(":")[0])),
+  const short = (n) => (n.body.length > 110 ? n.body.slice(0, 110) + "…" : n.body);
+  const noteRow = ({ n, u }) => h("tr", { class: "clickable", title: u ? `Open this rule and its history. Given ${u.prompt}× for a prompt, ${u.action}× before an action, ${u.session}× at session start` : "Open this rule", onclick: () => open(n.meta.id) },
+    h("td", {}, short(n)),
+    h("td", {}, where(n.meta.scope)),
     h("td", { class: "n" }, u?.d7 ?? 0), h("td", { class: "n" }, u?.d30 ?? 0), h("td", { class: "n" }, h("b", {}, u?.total ?? 0)),
-    h("td", { class: "n", title: "matched to a prompt / matched to an action / loaded at session start" }, u ? `${u.prompt} / ${u.action} / ${u.session}` : "–"),
     h("td", { class: "n" }, u?.sessions ?? 0),
     h("td", { class: "n" }, u ? ago(u.last) : "never"));
+  const broken = us.ineffective.map((x) => ({ n: byId[x.id], count: x.count })).filter((x) => x.n?.meta.status === "active").sort((a, b) => b.count - a.count);
+  const top = state.allRules ? rows : rows.slice(0, 10);
 
   const kids = [
-    h("h2", { style: "display:flex;align-items:center" }, "Injections", h("small", {}, `last ${us.days} days`), range),
+    h("div", { class: "filters" }, h("span", { class: "muted" }, "Period"), range),
+    costSection(us, tile),
+    broken.length ? [h("h2", {}, "Rules the agent did not follow", h("small", {}, "it was corrected again in a session where it had the rule. After two, Tidy up proposes a clearer wording")),
+      h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Rule"), h("th", {}, "Applies"), h("th", { class: "n" }, "Corrected again"), h("th", { class: "n" }, "Given"))),
+        h("tbody", {}, (state.allBroken ? broken : broken.slice(0, 6)).map(({ n, count }) => h("tr", { class: "clickable", title: "Open this rule to reword it", onclick: () => open(n.meta.id) },
+          h("td", {}, short(n)), h("td", {}, where(n.meta.scope)), h("td", { class: "n" }, h("b", { style: "color:var(--warn)" }, `${count}×`)), h("td", { class: "n" }, `${us.perNote[n.meta.id]?.total ?? 0}×`))))),
+      broken.length > 6 ? h("button", { class: "linkbtn", style: "margin-top:8px", onclick: () => { state.allBroken = !state.allBroken; render(); } }, state.allBroken ? "Show only the 6 corrected most" : `Show all ${broken.length}`) : null] : null,
+    h("h2", {}, "How often rules are given", h("small", {}, `last ${us.days} days`)),
     h("div", { class: "tiles" },
-      tile(us.prompts, "prompts seen", Object.entries(us.byAgent).map(([a, c]) => `${a} ${c}`).join(" · ")),
-      tile(pct(us.promptsWithHits, us.prompts), `got memory (${us.promptsWithHits})`),
-      tile(us.injections, "notes injected", "by prompt, by action and at session start"),
-      tile(us.actionsWithHits, "actions that got a rule", "shell commands and MCP calls matched to a note"),
-      tile(`${usedNotes}/${active.length}`, "active notes used (30 d)")),
-    h("h2", {}, "Notes injected per day"),
+      tile(us.prompts, "prompts seen", Object.entries(us.byAgent).map(([a, c]) => `${a} ${c}`).join(", ")),
+      tile(pct(us.promptsWithHits, us.prompts), `of them got a rule (${us.promptsWithHits})`),
+      tile(us.actionsWithHits, "actions that got a rule", "shell commands and MCP calls the agent was about to run"),
+      tile(us.injections, "rules given in all", "for a prompt, before an action and at session start"),
+      tile(`${usedNotes} of ${active.length}`, "rules in use were given")),
+    h("p", { class: "muted", style: "margin:14px 0 6px" }, "Rules given per day"),
     dailyChart(us.daily),
-    h("h2", {}, "Per note", h("small", {}, "whole history; click a row for each injection")),
-    rows.length ? h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Active note"), h("th", {}, "Scope"), h("th", { class: "n" }, "7 d"), h("th", { class: "n" }, "30 d"), h("th", { class: "n" }, "All"),
-        h("th", { class: "n", title: "matched to a prompt / matched to an action / loaded at session start" }, "Prompt / action / start"), h("th", { class: "n" }, "Sessions"), h("th", { class: "n" }, "Last"))),
-      h("tbody", {}, rows.map(noteRow))) : h("div", { class: "empty" }, mark(), "No active notes yet."),
+    h("h2", {}, "Per rule", h("small", {}, "whole history; click a row to open the rule")),
+    rows.length ? [h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Rule"), h("th", {}, "Applies"), h("th", { class: "n" }, "7 days"), h("th", { class: "n" }, "30 days"), h("th", { class: "n" }, "Ever"), h("th", { class: "n" }, "Sessions"), h("th", { class: "n" }, "Last given"))),
+        h("tbody", {}, top.map(noteRow))),
+      rows.length > 10 ? h("button", { class: "linkbtn", style: "margin-top:8px", onclick: () => { state.allRules = !state.allRules; render(); } }, state.allRules ? "Show only the 10 given most" : `Show all ${rows.length} rules`) : null]
+      : h("div", { class: "empty" }, mark(), "No rules in use yet. They appear here once a lesson is approved."),
     h("h2", {}, "Learning", h("small", {}, `last ${us.days} days`)),
     h("div", { class: "tiles" },
-      tile(us.learnRuns, "learning runs", us.learnErrors ? `${us.learnErrors} errors` : ""),
-      tile(us.created, "lessons created"),
+      tile(us.learnRuns, "sessions read", us.learnErrors ? `${us.learnErrors} errors` : ""),
+      tile(us.created, "lessons proposed"),
       tile(us.duplicates, "already known"),
       tile(`${us.approved} / ${us.rejected}`, "approved / rejected"),
-      tile(st.byStatus.inbox ?? 0, "waiting for review")),
-    costSection(us, tile),
+      tile(decisionsDue(), "decisions waiting")),
     us.review.length ? [h("h2", {}, "Review by extraction prompt", h("small", {}, "whole memory; the share you turn down is what a prompt change should lower")),
       h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Prompt"), h("th", { class: "n" }, "Kept"), h("th", { class: "n" }, "Turned down"), h("th", { class: "n" }, "Share turned down"), h("th", { class: "n" }, "Waiting"))),
         h("tbody", {}, us.review.map((r) => h("tr", {}, h("td", {}, r.prompt === "–" ? "unknown" : `v${r.prompt}`), h("td", { class: "n" }, r.kept), h("td", { class: "n" }, r.rejected), h("td", { class: "n" }, pct(r.rejected, r.kept + r.rejected)), h("td", { class: "n" }, r.waiting)))))] : null,
@@ -726,14 +736,14 @@ function costSection(us, tile) {
     h("table", { style: "margin-top:14px" }, head("Used for"), h("tbody", {}, us.llmByPurpose.map((p) => row(PURPOSE[p.purpose] || p.purpose, p))))]
     : h("p", { class: "muted" }, us.llmSince ? "No model call in this period." : "Nothing recorded yet. Model calls are counted from this version on: the next session that is learned from will show here.");
   return [
-    h("h2", {}, "Cost of learning", h("small", {}, `last ${us.days} days · the calls to the model that reads your sessions and keeps memory tidy${us.llmSince ? ` · counted since ${new Date(us.llmSince).toLocaleDateString()}` : ""}`)),
+    h("h2", {}, "Cost of learning", h("small", {}, `last ${us.days} days; the calls to the model that reads your sessions and keeps memory tidy${us.llmSince ? `, counted since ${new Date(us.llmSince).toLocaleDateString()}` : ""}`)),
     learning,
-    h("h2", {}, "Injected into sessions", h("small", {}, `last ${us.days} days · what memory adds to your agents' context. Characters and words are counted; tokens are estimated as characters / 4`)),
+    h("h2", {}, "Cost in your agents' context", h("small", {}, `last ${us.days} days; the rules given to sessions. Characters and words are counted; tokens are estimated as characters / 4`)),
     h("div", { class: "tiles" },
-      tile(k(us.injectedChars), "characters injected"), tile(k(us.injectedWords), "words injected"), tile("~" + k(us.injectedTokens), "tokens (estimated)"),
-      tile(us.sessionCount, "sessions that got memory")),
+      tile("~" + k(us.injectedTokens), "tokens given (estimated)"), tile(k(us.injectedWords), "words"), tile(k(us.injectedChars), "characters"),
+      tile(us.sessionCount, "sessions that got a rule")),
     us.perSession ? [
-      h("h3", { style: "margin:18px 0 6px;font-size:13px" }, "Per session", h("small", { class: "muted", style: "font-weight:400" }, ` · across the ${us.sessionCount} sessions that got memory. The median is the typical session; the mean is pulled up by a few long ones`)),
+      h("h3", { style: "margin:18px 0 6px;font-size:13px" }, "Per session", h("small", { class: "muted", style: "font-weight:400" }, ` across the ${us.sessionCount} sessions that got a rule. The median is the typical session; the mean is pulled up by a few long ones`)),
       h("div", { class: "tiles" },
         tile("~" + k(us.perSession.tokens.median), "tokens, median", "half of the sessions got this or less"),
         tile("~" + k(us.perSession.tokens.mean), "tokens, mean"),
@@ -825,6 +835,7 @@ function renderRetired(list) {
 }
 
 const scopeKind = (scope) => (["global", "project", "lang", "stack"].includes(scope.split(":")[0]) ? scope.split(":")[0] : "global");
+const where = (scope) => h("span", { class: "where", title: scope }, h("i", { class: `dot k-${scopeKind(scope)}` }), scopeLabel(scope));
 const scopeLabel = (scope) => (scope === "global" ? "Everywhere" : scope.slice(scope.indexOf(":") + 1));
 const linksOf = (id) => state.links.filter((l) => l.a === id || l.b === id).map((l) => ({ id: l.a === id ? l.b : l.a, score: l.score })).sort((x, y) => y.score - x.score);
 const runThen = (fn) => (ev) => working(ev, fn);
