@@ -1,0 +1,281 @@
+{
+ "bunTest": {
+  "text": "Usa bun test para ejecutar la suite de tests, nunca jest."
+ },
+ "noDeps": {
+  "text": "Pregunta antes de añadir una nueva dependencia al proyecto."
+ },
+ "railsRescue": {
+  "text": "En los controladores de Rails, nunca hagas rescue de StandardError; deja que el middleware de errores lo gestione."
+ },
+ "convCommits": {
+  "text": "Escribe los mensajes de commit usando Conventional Commits (feat:, fix:, chore:)."
+ },
+ "smallPrs": {
+  "text": "Mantén los pull requests pequeños y centrados en un solo cambio."
+ },
+ "noAny": {
+  "text": "Nunca uses `any` en TypeScript; prefiere `unknown` y acótalo mediante narrowing."
+ },
+ "pnpm": {
+  "text": "Usa pnpm, no npm ni yarn, para instalar paquetes de JavaScript."
+ },
+ "migrations": {
+  "text": "Nunca edites una migración de base de datos que ya se haya fusionado; crea una nueva migración en su lugar."
+ },
+ "envSecrets": {
+  "text": "Nunca imprimas ni registres variables de entorno o secretos en la salida."
+ },
+ "tailwind": {
+  "text": "Da estilo a los componentes de React con clases de utilidad de Tailwind, no con CSS modules."
+ },
+ "pytestFixtures": {
+  "text": "En los tests de Python, prefiere los fixtures de pytest a los métodos setUp/tearDown."
+ },
+ "goErrors": {
+  "text": "En Go, envuelve los errores con fmt.Errorf y %w en lugar de devolverlos sin envolver."
+ },
+ "dockerLocalhost": {
+  "text": "Vincula los puertos de los servicios de Docker a 127.0.0.1, nunca a 0.0.0.0."
+ },
+ "shortAnswers": {
+  "text": "Mantén las respuestas breves; omite los resúmenes de lo que acabas de hacer salvo que se pidan."
+ },
+ "branchFirst": {
+  "text": "Crea una rama antes de hacer commit; nunca hagas commit directamente en main."
+ },
+ "datesUtc": {
+  "text": "Guarda todas las marcas de tiempo en UTC y conviértelas a hora local solo en la UI."
+ },
+ "featureFlags": {
+  "text": "Protege las nuevas funcionalidades visibles para el usuario tras un feature flag."
+ },
+ "apiVersioning": {
+  "text": "Versiona los endpoints REST públicos con rutas /v1, /v2; nunca rompas una versión existente."
+ },
+ "sqlParams": {
+  "text": "Usa siempre consultas SQL parametrizadas; nunca interpoles la entrada del usuario en cadenas SQL."
+ },
+ "testFirstBug": {
+  "text": "Al corregir un bug, primero escribe una prueba fallida que lo reproduzca."
+ },
+ "testFilesNextTo": {
+  "text": "Coloca los archivos de prueba junto al código que prueban, con nombre *.test.ts."
+ },
+ "noDbMocks": {
+  "text": "No simules la base de datos en las pruebas de integración; ejecútalas contra la base de datos de pruebas."
+ },
+ "snapshotTests": {
+  "text": "Evita las pruebas de snapshot para componentes de UI; verifica el texto visible y los roles accesibles."
+ },
+ "flakyRetries": {
+  "text": "Nunca agregues reintentos para hacer pasar una prueba inestable; encuentra y corrige la condición de carrera."
+ },
+ "d0": {
+  "text": "Define resource requests y limits en cada contenedor de Kubernetes."
+ },
+ "d1": {
+  "text": "Fija las versiones de los charts de Helm; nunca despliegues un chart desde la etiqueta `latest`."
+ },
+ "d2": {
+  "text": "Usa módulos de Terraform del registro interno en lugar de copiar recursos."
+ },
+ "d3": {
+  "text": "Etiqueta cada recurso de AWS con `owner` y `cost-center`."
+ },
+ "d4": {
+  "text": "En Rust, prefiere `thiserror` para errores de bibliotecas y `anyhow` solo en binarios."
+ },
+ "d5": {
+  "text": "En Rust, evita `unwrap()` fuera de las pruebas; propaga los errores con `?`."
+ },
+ "d6": {
+  "text": "En Swift, marca los view models con `@MainActor`."
+ },
+ "d7": {
+  "text": "En Kotlin, prefiere data classes para los DTOs."
+ },
+ "d8": {
+  "text": "Usa logs JSON estructurados con un campo de id de solicitud."
+ },
+ "d9": {
+  "text": "Nunca registres a nivel error los errores esperables causados por el cliente; usa warn."
+ },
+ "d10": {
+  "text": "Exporta las métricas de Prometheus con nombres en snake_case y un sufijo de unidad."
+ },
+ "d11": {
+  "text": "Cada alerta debe enlazar a un runbook."
+ },
+ "d12": {
+  "text": "Los resolvers de GraphQL deben usar DataLoader para evitar consultas N+1."
+ },
+ "d13": {
+  "text": "Nunca expongas IDs internos de la base de datos en GraphQL; usa IDs globales."
+ },
+ "d14": {
+  "text": "Almacena en caché las respuestas HTTP con ETags en lugar de un max-age fijo para los datos de usuario."
+ },
+ "d15": {
+  "text": "Invalida las claves de caché de Redis mediante una versión de prefijo, nunca con KEYS *."
+ },
+ "d16": {
+  "text": "Usa propiedades lógicas de CSS (margin-inline) para dar soporte a RTL."
+ },
+ "d17": {
+  "text": "Las animaciones deben respetar prefers-reduced-motion."
+ },
+ "d18": {
+  "text": "Las imágenes necesitan width y height explícitos para evitar el desplazamiento del diseño."
+ },
+ "d19": {
+  "text": "Usa el Button del sistema de diseño; nunca des estilo a un <button> sin procesar."
+ },
+ "d20": {
+  "text": "Carga de forma diferida las rutas en el router de React."
+ },
+ "d21": {
+  "text": "Usa React Query para el estado del servidor; mantén Redux solo para el estado del cliente."
+ },
+ "d22": {
+  "text": "En Vue, usa la Composition API para los componentes nuevos."
+ },
+ "d23": {
+  "text": "En Angular, prefiere los componentes standalone."
+ },
+ "d24": {
+  "text": "Prefiere `const` sobre `let`; nunca uses `var`."
+ },
+ "d25": {
+  "text": "Nombra las variables booleanas como preguntas: isReady, hasAccess."
+ },
+ "d26": {
+  "text": "Mantén las funciones por debajo de 40 líneas; extrae los auxiliares que excedan ese límite."
+ },
+ "d27": {
+  "text": "Usa returns tempranos en lugar de if/else anidados."
+ },
+ "d28": {
+  "text": "Prefiere la composición sobre la herencia para el comportamiento compartido."
+ },
+ "d29": {
+  "text": "Escribe ADRs para las decisiones que sean difíciles de revertir."
+ },
+ "d30": {
+  "text": "Actualiza el CHANGELOG en el mismo pull request que el cambio."
+ },
+ "d31": {
+  "text": "Usa versionado semántico para cada paquete publicado."
+ },
+ "d32": {
+  "text": "Ejecuta el linter con --max-warnings 0 en CI."
+ },
+ "d33": {
+  "text": "Formatea Python con ruff format, no con black."
+ },
+ "d34": {
+  "text": "En Python, anota con tipos todas las firmas de funciones públicas."
+ },
+ "d35": {
+  "text": "Usa pathlib en lugar de os.path en Python."
+ },
+ "d36": {
+  "text": "Prefiere dataclasses en lugar de diccionarios para datos estructurados de Python."
+ },
+ "d37": {
+  "text": "En Django, nunca llames a .save() dentro de un bucle; usa bulk_update."
+ },
+ "d38": {
+  "text": "Usa tareas de Celery con políticas de reintento explícitas."
+ },
+ "d39": {
+  "text": "Rails: usa objetos de servicio para las operaciones que involucran varios modelos."
+ },
+ "d40": {
+  "text": "Rails: prefiere find_each al iterar sobre tablas grandes."
+ },
+ "d41": {
+  "text": "En Go, pasa context.Context como primer argumento."
+ },
+ "d42": {
+  "text": "En Go, usa pruebas unitarias basadas en tablas."
+ },
+ "d43": {
+  "text": "Go: nunca inicies una goroutine sin una forma de detenerla."
+ },
+ "d44": {
+  "text": "Elixir: deja que falle; supervisa los procesos en lugar de rescatar errores."
+ },
+ "d45": {
+  "text": "Usa UUIDv7 para las nuevas claves primarias."
+ },
+ "d46": {
+  "text": "Añade un índice para cada columna de clave foránea."
+ },
+ "d47": {
+  "text": "Aplica borrado lógico a los datos de usuario con una columna deleted_at solo cuando la ley lo exija."
+ },
+ "d48": {
+  "text": "Cifra las columnas de datos personales en reposo."
+ },
+ "d49": {
+  "text": "Rota los tokens de API cada 90 días."
+ },
+ "d50": {
+  "text": "Usa el flujo OAuth de dispositivo para los inicios de sesión de CLI."
+ },
+ "d51": {
+  "text": "Limita la tasa de peticiones de los endpoints públicos por clave de API."
+ },
+ "d52": {
+  "text": "Devuelve los errores de API en formato RFC 7807 problem+json."
+ },
+ "d53": {
+  "text": "Pagina los endpoints de listado con cursores opacos."
+ },
+ "d54": {
+  "text": "Los webhooks deben firmarse con HMAC y verificarse."
+ },
+ "d55": {
+  "text": "Haz que cada job en segundo plano sea idempotente."
+ },
+ "d56": {
+  "text": "Usa ramas de funcionalidad con el nombre type/short-description."
+ },
+ "d57": {
+  "text": "Haz squash-merge de los pull requests en main."
+ },
+ "d58": {
+  "text": "Solicita al menos una revisión del equipo propietario."
+ },
+ "d59": {
+  "text": "Mantén los Dockerfiles multi-etapa y ejecuta como usuario no root."
+ },
+ "d60": {
+  "text": "Fija las imágenes base por digest en los Dockerfiles."
+ },
+ "d61": {
+  "text": "Escanea las dependencias en busca de vulnerabilidades en CI semanalmente."
+ },
+ "d62": {
+  "text": "Guarda los secretos en el vault, nunca en archivos .env versionados en git."
+ },
+ "d63": {
+  "text": "Móvil: soporta tamaños de texto dinámicos."
+ },
+ "d64": {
+  "text": "Móvil: nunca bloquees el hilo principal con llamadas de red."
+ },
+ "d65": {
+  "text": "Usa ISO 8601 para las fechas en los payloads de la API."
+ },
+ "d66": {
+  "text": "El dinero se almacena como centavos enteros con un código de moneda."
+ },
+ "d67": {
+  "text": "Usa Decimal, nunca float, para el dinero en Python."
+ },
+ "d68": {
+  "text": "Muestra los importes con el formato regional del usuario."
+ }
+}

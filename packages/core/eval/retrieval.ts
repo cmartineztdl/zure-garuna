@@ -3,7 +3,7 @@
 // per-category results on the extended suite, and latency.
 //
 // Run: bun run eval:retrieval [--suite base|extended|both|actions|all] [--lex-short <words>] [--model <id>] [--record]
-//        [--scoring pool|calibrated] [--no-examples] [--no-followup]
+//        [--scoring pool|calibrated] [--no-examples] [--no-followup] [--prompts es] [--translate]
 import { appendFileSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -30,6 +30,12 @@ const embedder = new LocalEmbedder(model);
 const EXAMPLES_PATH = join(import.meta.dir, "fixtures", arg("--examples-file") ?? "retrieval-examples.json");
 const examples: Record<string, string[]> = useExamples && existsSync(EXAMPLES_PATH) ? JSON.parse(readFileSync(EXAMPLES_PATH, "utf8")) : {};
 const commands = (examples as unknown as { _triggers?: Record<string, string[]> })._triggers ?? {};
+const translate = flag("--translate");
+const promptLang = arg("--prompts");
+const fixture = (name: string) => (existsSync(join(import.meta.dir, "fixtures", name)) ? JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name), "utf8")) : {});
+const translations: Record<string, { text?: string }> = translate ? fixture("retrieval-translations-es.json") : {};
+const promptsIn: Record<string, string> = promptLang ? fixture(`retrieval-prompts-${promptLang}.json`) : {};
+const inLang = (s: string) => promptsIn[s] ?? s;
 
 type Case = { prompt: string; expect: string[]; ok?: string[]; prev?: string; also?: string; category: string };
 const base: Case[] = CASES.map((c) => ({ ...c, category: c.expect.length ? "base" : "negative" }));
@@ -57,9 +63,11 @@ const date = new Date().toISOString().slice(0, 10);
 log(`\n## Retrieval — ${date} — ${model}`);
 log("");
 log(`Scoring: ${scoring}; word bonus fades past ${lexShort || "∞"} content words; examples: ${useExamples && Object.keys(examples).length ? "on" : "off"}; follow-up context: ${useFollowup ? `on (≤ ${followupMaxWords} content words)` : "off"}${unrelatedPrev ? "; every other prompt preceded by an unrelated one" : ""}.`);
+if (translate || promptLang) log(`Prompts: ${promptLang ?? "as written"}; rule text also matched in Spanish: ${translate ? "yes" : "no"}.`);
 
 for (const name of (suiteArg === "both" ? ["base", "extended"] : suiteArg === "all" ? ["base", "extended", "actions"] : [suiteArg]) as (keyof typeof suites)[]) {
-  const { notes, cases } = suites[name];
+  const { notes } = suites[name];
+  const cases: Case[] = name === "actions" ? suites[name].cases : suites[name].cases.map((c) => ({ ...c, prompt: inLang(c.prompt), ...(c.prev ? { prev: inLang(c.prev) } : {}) }));
   // Action text has its own, stricter thresholds (calibrated scoring only).
   const forActions = name === "actions" && scoring === "calibrated";
   const def = forActions ? DEFAULT_ACTION_RETRIEVAL.calMin : promptDef;
@@ -71,6 +79,8 @@ for (const name of (suiteArg === "both" ? ["base", "extended"] : suiteArg === "a
     const n = store.create({ body, scope: "global" });
     if (examples[key]) store.update(n.meta.id, (d) => void (d.meta.examples = examples[key]));
     if (commands[key]) store.update(n.meta.id, (d) => void (d.meta.triggers = commands[key]));
+    const tr = translations[key];
+    if (tr?.text) store.update(n.meta.id, (d) => void (d.meta.translations = { Spanish: { text: tr.text } }));
     keyOf.set(n.meta.id, key);
   }
   const index = new NoteIndex(store, embedder);

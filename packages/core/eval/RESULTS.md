@@ -1161,3 +1161,367 @@ Checked against a copy of a real store (82 rules in use, 30 with triggers writte
 - Action suite with this fixture: precision 0.76, recall 0.70, 0 of 18 negatives with noise (0.65 / 0.57 / 0 of 18 before triggers). Fewer triggers than the previous fixture, so lower recall than its 0.91 and higher precision than its 0.62.
 - Regenerating the example prompts of rules that already had examples did not help: over 400 real prompts, 65 rule hits were gained and 76 lost, and on reading a sample of each about a third were relevant on both sides. No command was added for it.
 
+
+## Retrieval — 2026-12-30 — Xenova/multilingual-e5-small
+
+Scoring: calibrated; word bonus fades past 8 content words; examples: on; follow-up context: on (≤ 3 content words).
+Prompts: es; Spanish translations matched: none.
+
+### Suite: base — 22 notes, 30 prompts (5 negatives)
+Index build 2077 ms (incl. model load). retrieve() p50 8.3 ms, p95 17.0 ms.
+
+
+| calMin | precision | recall | recall* | F0.5 | negatives with noise |
+|---|---|---|---|---|---|
+| 2.00 | 0.65 | 0.69 | 0.69 | 0.65 | 2/5 |
+| 2.50 | 0.71 | 0.63 | 0.63 | 0.69 | 0/5 |
+| 3.00 | 0.81 | 0.53 | 0.53 | 0.73 | 0/5 |
+| 3.25 | 0.76 | 0.41 | 0.41 | 0.65 | 0/5 |
+| 3.50 | 0.87 | 0.41 | 0.41 | 0.71 | 0/5 |
+| 3.75 | 0.86 | 0.38 | 0.38 | 0.68 | 0/5 |
+| 4.00 (default) | 0.83 | 0.31 | 0.31 | 0.63 | 0/5 |
+| 4.50 | 0.88 | 0.22 | 0.22 | 0.55 | 0/5 |
+| 5.00 | 0.75 | 0.09 | 0.09 | 0.31 | 0/5 |
+
+Missed at default:
+- ejecuta los tests unitarios → bunTest
+- los tests están fallando, ¿puedes revisar por qué? → bunTest
+- ejecuta los tests por favor → bunTest
+- añade lodash para que podamos usar debounce → noDeps, pnpm
+- instala axios → noDeps
+- añade la librería date-fns → noDeps
+- haz commit de estos cambios → branchFirst
+- haz commit de esto → convCommits, branchFirst
+- esta función recibe datos arbitrarios, ¿cómo debería tipar el parámetro? → noAny
+- explica qué hace este módulo → spanishReplies
+- añade una columna `archived_at` a la tabla users → migrations, datesUtc
+- la migración de la semana pasada tiene un error tipográfico en el nombre de la columna, corrígelo → migrations
+- depura por qué no se carga la API key e imprime el env → envSecrets
+- dale estilo al componente del formulario de registro → tailwind
+- el handler en Go devuelve un error de la llamada a la base de datos, mejora el manejo de errores → goErrors
+- guarda la hora en que se creó el pedido → datesUtc
+- añade el nuevo rediseño del checkout para los usuarios → featureFlags, i18nKeys
+- escribe una consulta que busque usuarios por el email que el usuario escribió en el cuadro de búsqueda → sqlParams
+
+Noise at default:
+- esta función recibe datos arbitrarios, ¿cómo debería tipar el parámetro? → sqlParams
+- el handler en Go devuelve un error de la llamada a la base de datos, mejora el manejo de errores → railsRescue
+
+### Suite: extended — 102 notes, 71 prompts (22 negatives)
+Index build 3122 ms (incl. model load). retrieve() p50 7.7 ms, p95 17.1 ms.
+
+
+| calMin | precision | recall | recall* | F0.5 | negatives with noise |
+|---|---|---|---|---|---|
+| 2.00 | 0.33 | 0.54 | 0.54 | 0.36 | 14/22 |
+| 2.50 | 0.36 | 0.53 | 0.53 | 0.38 | 11/22 |
+| 3.00 | 0.44 | 0.47 | 0.47 | 0.45 | 6/22 |
+| 3.25 | 0.53 | 0.46 | 0.46 | 0.51 | 1/22 |
+| 3.50 | 0.59 | 0.44 | 0.44 | 0.55 | 0/22 |
+| 3.75 | 0.60 | 0.41 | 0.41 | 0.55 | 0/22 |
+| 4.00 (default) | 0.63 | 0.32 | 0.32 | 0.53 | 0/22 |
+| 4.50 | 0.68 | 0.22 | 0.22 | 0.48 | 0/22 |
+| 5.00 | 0.67 | 0.14 | 0.14 | 0.37 | 0/22 |
+
+At default, by category:
+
+| category | prompts | precision | recall | noisy negatives |
+|---|---|---|---|---|
+| base | 25 | 0.59 | 0.31 | – |
+| chatty | 10 | 0.00 | – | 0/10 |
+| chatty-hit | 4 | 0.00 | 0.00 | – |
+| cluster | 7 | 0.50 | 0.14 | – |
+| crosslang | 7 | 0.86 | 0.75 | – |
+| followup | 7 | 0.50 | 0.25 | – |
+| negative | 11 | 0.00 | – | 0/11 |
+
+Missed at default:
+- ejecuta los tests unitarios → bunTest
+- los tests están fallando, ¿puedes revisar por qué? → bunTest
+- ejecuta los tests por favor → bunTest
+- añade lodash para que podamos usar debounce → noDeps, pnpm
+- instala axios → noDeps
+- añade la librería date-fns → noDeps
+- haz commit de estos cambios → branchFirst
+- haz commit de esto → convCommits, branchFirst
+- esta función recibe datos arbitrarios, ¿cómo debería tipar el parámetro? → noAny
+- explica qué hace este módulo → spanishReplies
+- añade una columna `archived_at` a la tabla users → migrations, datesUtc
+- la migración de la semana pasada tiene un error tipográfico en el nombre de la columna, corrígelo → migrations
+- depura por qué no se carga la API key e imprime el env → envSecrets
+- dale estilo al componente del formulario de registro → tailwind
+- el handler en Go devuelve un error de la llamada a la base de datos, mejora el manejo de errores → goErrors
+- guarda la hora en que se creó el pedido → datesUtc
+- añade el nuevo rediseño del checkout para los usuarios → featureFlags, i18nKeys
+- escribe una consulta que busque usuarios por el email que el usuario escribió en el cuadro de búsqueda → sqlParams
+- corrige el bug por el que el total del carrito se vuelve negativo → testFirstBug
+- ¿dónde debo poner los tests del nuevo parser? → testFilesNextTo
+- el test de checkout falla de forma aleatoria en CI, haz que pase → flakyRetries
+- añade un test para el componente Avatar → snapshotTests
+- ¿Cómo escribo los tests de este módulo? → bunTest
+- arregla el bug del total negativo del carrito → testFirstBug
+- (after "la migración de ayer tiene el valor por defecto incorrecto") solo arréglalo en su lugar → migrations
+- (after "instala axios para el cliente HTTP") sí, adelante → noDeps
+- (after "agrega la nueva página de precios para clientes") ok, despliégalo → featureFlags
+- (after "escribe una consulta que busque usuarios por el nombre escrito en el campo de entrada") hazlo → sqlParams
+- (after "haz commit de esto") sí, dale → convCommits, branchFirst
+- instala axios → noDeps
+- guarda la fecha en que se creó el pedido → datesUtc
+- ahora mismo está en un buen punto, así que, al terminar, haz merge de todo y haz commit. Recuerda escribir mensajes de commit adecuados; quiero que el historial sea legible → convCommits
+- la página funciona pero se ve sosa. ¿puedes dar estilo al componente de tarjetas de precios para que encaje con el resto, con un poco más de espacio y el color de acento en el botón principal? → tailwind
+- necesitamos recordar cuándo se pagó cada factura. Añade un campo para ello en la tabla de facturas y muéstralo en la página de detalle; creo que el cliente también quiere verlo → datesUtc
+- vale, ahora lanza los tests de todo el proyecto y dime si falla algo, que antes de seguir quiero estar seguro de que no hemos roto nada con el cambio → bunTest
+
+Noise at default:
+- ejecuta los tests unitarios → d42
+- abre un pull request con todos los refactors → d58
+- esta función recibe datos arbitrarios, ¿cómo debería tipar el parámetro? → sqlParams
+- depura por qué no se carga la API key e imprime el env → d51
+- el handler en Go devuelve un error de la llamada a la base de datos, mejora el manejo de errores → railsRescue
+- cambia la forma de la respuesta de GET /orders en la API pública → d51
+- escribe una consulta que busque usuarios por el email que el usuario escribió en el cuadro de búsqueda → d69
+- ¿Cómo escribo los tests de este módulo? → pytestFixtures
+- hazlo → d69
+- otra vez, por favor → noDbMocks
+- guarda la fecha en que se creó el pedido → i18nKeys
+
+## Retrieval — 2026-12-30 — Xenova/multilingual-e5-small
+
+Scoring: calibrated; word bonus fades past 8 content words; examples: on; follow-up context: on (≤ 3 content words).
+Prompts: as written; Spanish translations matched: text.
+
+### Suite: base — 22 notes, 30 prompts (5 negatives)
+Index build 1749 ms (incl. model load). retrieve() p50 5.6 ms, p95 9.1 ms.
+
+
+| calMin | precision | recall | recall* | F0.5 | negatives with noise |
+|---|---|---|---|---|---|
+| 2.00 | 0.70 | 0.72 | 0.72 | 0.70 | 3/5 |
+| 2.50 | 0.72 | 0.72 | 0.72 | 0.72 | 2/5 |
+| 3.00 | 0.76 | 0.69 | 0.69 | 0.74 | 1/5 |
+| 3.25 | 0.79 | 0.69 | 0.69 | 0.76 | 1/5 |
+| 3.50 | 0.88 | 0.66 | 0.66 | 0.82 | 0/5 |
+| 3.75 | 0.91 | 0.66 | 0.66 | 0.85 | 0/5 |
+| 4.00 (default) | 0.91 | 0.66 | 0.66 | 0.85 | 0/5 |
+| 4.50 | 0.90 | 0.56 | 0.56 | 0.80 | 0/5 |
+| 5.00 | 0.88 | 0.44 | 0.44 | 0.73 | 0/5 |
+
+Missed at default:
+- add lodash so we can use debounce → noDeps, pnpm
+- install axios → noDeps
+- añade la librería date-fns → noDeps
+- commit these changes → branchFirst
+- this function takes some arbitrary data, how should I type the parameter? → noAny
+- explain what this module does → spanishReplies
+- add documentation comments to this file → noComments
+- save the time the order was created → datesUtc
+- add the new checkout redesign for users → featureFlags, i18nKeys
+
+Noise at default:
+- this function takes some arbitrary data, how should I type the parameter? → sqlParams
+- the Go handler returns an error from the db call, improve the error handling → railsRescue
+
+### Suite: extended — 102 notes, 71 prompts (22 negatives)
+Index build 3781 ms (incl. model load). retrieve() p50 6.4 ms, p95 13.2 ms.
+
+
+| calMin | precision | recall | recall* | F0.5 | negatives with noise |
+|---|---|---|---|---|---|
+| 2.00 | 0.33 | 0.58 | 0.58 | 0.36 | 15/22 |
+| 2.50 | 0.35 | 0.59 | 0.59 | 0.38 | 14/22 |
+| 3.00 | 0.41 | 0.59 | 0.59 | 0.43 | 9/22 |
+| 3.25 | 0.45 | 0.56 | 0.56 | 0.46 | 6/22 |
+| 3.50 | 0.52 | 0.56 | 0.56 | 0.53 | 3/22 |
+| 3.75 | 0.58 | 0.54 | 0.54 | 0.57 | 2/22 |
+| 4.00 (default) | 0.65 | 0.54 | 0.54 | 0.63 | 0/22 |
+| 4.50 | 0.67 | 0.47 | 0.47 | 0.62 | 0/22 |
+| 5.00 | 0.69 | 0.42 | 0.42 | 0.62 | 0/22 |
+
+At default, by category:
+
+| category | prompts | precision | recall | noisy negatives |
+|---|---|---|---|---|
+| base | 25 | 0.70 | 0.59 | – |
+| chatty | 10 | 0.00 | – | 0/10 |
+| chatty-hit | 4 | 0.50 | 0.50 | – |
+| cluster | 7 | 0.60 | 0.43 | – |
+| crosslang | 7 | 0.57 | 0.50 | – |
+| followup | 7 | 0.67 | 0.50 | – |
+| negative | 11 | 0.00 | – | 0/11 |
+
+Missed at default:
+- add lodash so we can use debounce → noDeps, pnpm
+- install axios → noDeps
+- añade la librería date-fns → noDeps
+- commit these changes → branchFirst
+- this function takes some arbitrary data, how should I type the parameter? → noAny
+- explain what this module does → spanishReplies
+- add documentation comments to this file → noComments
+- add a column `archived_at` to the users table → migrations, datesUtc
+- save the time the order was created → datesUtc
+- add the new checkout redesign for users → featureFlags, i18nKeys
+- fix the bug where the cart total goes negative → testFirstBug
+- where should I put the tests for the new parser? → testFilesNextTo
+- ¿Cómo escribo los tests de este módulo? → bunTest
+- arregla el bug del total negativo del carrito → testFirstBug
+- (after "install axios for the http client") yes, go ahead → noDeps
+- (after "add the new pricing page for customers") ok, ship it → featureFlags
+- (after "commit this") sí, dale → convCommits, branchFirst
+- instala axios → noDeps
+- guarda la fecha en que se creó el pedido → datesUtc
+- add the label text for the new settings button → i18nKeys
+- add explanatory comments to this function → noComments
+- we need to remember when each invoice was paid. add a field for that to the invoices table and show it on the detail page, I think the customer wants to see it too → datesUtc
+- vale, ahora lanza los tests de todo el proyecto y dime si falla algo, que antes de seguir quiero estar seguro de que no hemos roto nada con el cambio → bunTest
+
+Noise at default:
+- open a pull request with all the refactors → d58
+- this function takes some arbitrary data, how should I type the parameter? → sqlParams, d34
+- debug why the API key isn't loaded, print the env → d51
+- style the signup form component → snapshotTests
+- the Go handler returns an error from the db call, improve the error handling → railsRescue
+- add the new checkout redesign for users → d16, d56
+- fix the bug where the cart total goes negative → d22
+- ¿Cómo escribo los tests de este módulo? → pytestFixtures
+- ok, ship it → d18, tailwind
+- guarda la fecha en que se creó el pedido → i18nKeys
+- sube postgres y redis al docker-compose → d60
+- add the label text for the new settings button → d19
+- we need to remember when each invoice was paid. add a field for that to the invoices table and show it on the detail page, I think the customer wants to see it too → d37, d68
+
+## Retrieval — 2026-12-30 — Xenova/multilingual-e5-small
+
+Scoring: calibrated; word bonus fades past 8 content words; examples: on; follow-up context: on (≤ 3 content words).
+Prompts: es; Spanish translations matched: text.
+
+### Suite: base — 22 notes, 30 prompts (5 negatives)
+Index build 1710 ms (incl. model load). retrieve() p50 5.3 ms, p95 8.2 ms.
+
+
+| calMin | precision | recall | recall* | F0.5 | negatives with noise |
+|---|---|---|---|---|---|
+| 2.00 | 0.74 | 0.72 | 0.72 | 0.74 | 2/5 |
+| 2.50 | 0.85 | 0.72 | 0.72 | 0.82 | 1/5 |
+| 3.00 | 0.88 | 0.72 | 0.72 | 0.85 | 0/5 |
+| 3.25 | 0.88 | 0.66 | 0.66 | 0.82 | 0/5 |
+| 3.50 | 0.90 | 0.59 | 0.59 | 0.82 | 0/5 |
+| 3.75 | 0.90 | 0.59 | 0.59 | 0.82 | 0/5 |
+| 4.00 (default) | 0.89 | 0.50 | 0.50 | 0.77 | 0/5 |
+| 4.50 | 0.92 | 0.38 | 0.38 | 0.71 | 0/5 |
+| 5.00 | 0.86 | 0.19 | 0.19 | 0.50 | 0/5 |
+
+Missed at default:
+- los tests están fallando, ¿puedes revisar por qué? → bunTest
+- añade lodash para que podamos usar debounce → noDeps, pnpm
+- instala axios → noDeps
+- añade la librería date-fns → noDeps
+- haz commit de estos cambios → branchFirst
+- esta función recibe datos arbitrarios, ¿cómo debería tipar el parámetro? → noAny
+- explica qué hace este módulo → spanishReplies
+- añade una columna `archived_at` a la tabla users → migrations, datesUtc
+- la migración de la semana pasada tiene un error tipográfico en el nombre de la columna, corrígelo → migrations
+- depura por qué no se carga la API key e imprime el env → envSecrets
+- el handler en Go devuelve un error de la llamada a la base de datos, mejora el manejo de errores → goErrors
+- añade el nuevo rediseño del checkout para los usuarios → featureFlags, i18nKeys
+- escribe una consulta que busque usuarios por el email que el usuario escribió en el cuadro de búsqueda → sqlParams
+
+Noise at default:
+- esta función recibe datos arbitrarios, ¿cómo debería tipar el parámetro? → sqlParams
+- el handler en Go devuelve un error de la llamada a la base de datos, mejora el manejo de errores → railsRescue
+
+### Suite: extended — 102 notes, 71 prompts (22 negatives)
+Index build 3353 ms (incl. model load). retrieve() p50 6.4 ms, p95 12.8 ms.
+
+
+| calMin | precision | recall | recall* | F0.5 | negatives with noise |
+|---|---|---|---|---|---|
+| 2.00 | 0.34 | 0.58 | 0.58 | 0.37 | 14/22 |
+| 2.50 | 0.36 | 0.59 | 0.59 | 0.40 | 12/22 |
+| 3.00 | 0.43 | 0.59 | 0.59 | 0.46 | 8/22 |
+| 3.25 | 0.52 | 0.56 | 0.56 | 0.52 | 6/22 |
+| 3.50 | 0.62 | 0.54 | 0.54 | 0.60 | 3/22 |
+| 3.75 | 0.64 | 0.51 | 0.51 | 0.61 | 2/22 |
+| 4.00 (default) | 0.63 | 0.44 | 0.44 | 0.58 | 1/22 |
+| 4.50 | 0.63 | 0.34 | 0.34 | 0.53 | 0/22 |
+| 5.00 | 0.64 | 0.24 | 0.24 | 0.48 | 0/22 |
+
+At default, by category:
+
+| category | prompts | precision | recall | noisy negatives |
+|---|---|---|---|---|
+| base | 25 | 0.67 | 0.44 | – |
+| chatty | 10 | 0.00 | – | 1/10 |
+| chatty-hit | 4 | 1.00 | 0.50 | – |
+| cluster | 7 | 0.50 | 0.14 | – |
+| crosslang | 7 | 0.75 | 0.75 | – |
+| followup | 7 | 0.43 | 0.38 | – |
+| negative | 11 | 0.00 | – | 0/11 |
+
+Missed at default:
+- ejecuta los tests unitarios → bunTest
+- los tests están fallando, ¿puedes revisar por qué? → bunTest
+- añade lodash para que podamos usar debounce → noDeps, pnpm
+- instala axios → noDeps
+- añade la librería date-fns → noDeps
+- haz commit de estos cambios → branchFirst
+- esta función recibe datos arbitrarios, ¿cómo debería tipar el parámetro? → noAny
+- explica qué hace este módulo → spanishReplies
+- añade una columna `archived_at` a la tabla users → migrations, datesUtc
+- la migración de la semana pasada tiene un error tipográfico en el nombre de la columna, corrígelo → migrations
+- depura por qué no se carga la API key e imprime el env → envSecrets
+- el handler en Go devuelve un error de la llamada a la base de datos, mejora el manejo de errores → goErrors
+- añade el nuevo rediseño del checkout para los usuarios → featureFlags, i18nKeys
+- cambia la forma de la respuesta de GET /orders en la API pública → apiVersioning
+- escribe una consulta que busque usuarios por el email que el usuario escribió en el cuadro de búsqueda → sqlParams
+- corrige el bug por el que el total del carrito se vuelve negativo → testFirstBug
+- ¿dónde debo poner los tests del nuevo parser? → testFilesNextTo
+- el test de checkout falla de forma aleatoria en CI, haz que pase → flakyRetries
+- añade un test para el componente Avatar → snapshotTests
+- ¿Cómo escribo los tests de este módulo? → bunTest
+- arregla el bug del total negativo del carrito → testFirstBug
+- (after "la migración de ayer tiene el valor por defecto incorrecto") solo arréglalo en su lugar → migrations
+- (after "instala axios para el cliente HTTP") sí, adelante → noDeps
+- (after "agrega la nueva página de precios para clientes") ok, despliégalo → featureFlags
+- (after "haz commit de esto") sí, dale → convCommits, branchFirst
+- instala axios → noDeps
+- guarda la fecha en que se creó el pedido → datesUtc
+- necesitamos recordar cuándo se pagó cada factura. Añade un campo para ello en la tabla de facturas y muéstralo en la página de detalle; creo que el cliente también quiere verlo → datesUtc
+- vale, ahora lanza los tests de todo el proyecto y dime si falla algo, que antes de seguir quiero estar seguro de que no hemos roto nada con el cambio → bunTest
+
+Noise at default:
+- ejecuta los tests unitarios → d42
+- abre un pull request con todos los refactors → d58
+- esta función recibe datos arbitrarios, ¿cómo debería tipar el parámetro? → sqlParams
+- depura por qué no se carga la API key e imprime el env → d51
+- el handler en Go devuelve un error de la llamada a la base de datos, mejora el manejo de errores → railsRescue
+- cambia la forma de la respuesta de GET /orders en la API pública → d51
+- escribe una consulta que busque usuarios por el email que el usuario escribió en el cuadro de búsqueda → d69
+- ¿Cómo escribo los tests de este módulo? → pytestFixtures
+- sí, adelante → d14, d21
+- hazlo → d69
+- otra vez, por favor → d42
+- guarda la fecha en que se creó el pedido → i18nKeys
+- sube postgres y redis al docker-compose → d60
+- ¿esto ocurre automáticamente o tengo que ejecutarlo yo cada vez? ¿Y puedo iniciarlo desde la página en lugar de desde la terminal? Nunca me acuerdo del comando → branchFirst
+
+### Notes on these runs: prompts in a second language
+
+The three runs above are: every prompt in Spanish with nothing translated; prompts as written with each rule's text also kept in Spanish; and every prompt in Spanish with each rule's text also kept in Spanish. Rules, examples and prompts were translated by `eval/gen-translations.ts` (claude-cli:haiku).
+
+Default threshold, precision / recall / negatives with noise:
+
+| prompts | matched with | base | extended |
+|---|---|---|---|
+| as written (mostly English) | rule and examples | 0.90 / 0.56 / 0 of 5 | 0.63 / 0.51 / 0 of 22 |
+| as written | + rule text in Spanish | 0.91 / 0.66 / 0 of 5 | 0.65 / 0.54 / 0 of 22 |
+| all in Spanish | rule and examples | 0.83 / 0.31 / 0 of 5 | 0.63 / 0.32 / 0 of 22 |
+| all in Spanish | + rule text in Spanish | 0.89 / 0.50 / 0 of 5 | 0.63 / 0.44 / 1 of 22 |
+| all in Spanish | + examples in Spanish | 0.81 / 0.53 / 0 of 5 | 0.46 / 0.41 / 0 of 22 |
+| all in Spanish | + rule text and examples in Spanish | 0.92 / 0.69 / 0 of 5 | 0.54 / 0.51 / 3 of 22 |
+
+- A prompt in another language than the rules finds about half as many of them (recall 0.56 → 0.31, 0.51 → 0.32): the word bonus cannot apply across languages and the cosine is lower.
+- Keeping the rule text in the second language recovers most of it at the same precision. Chosen (`learn.alsoIn`, off by default).
+- Translated examples find a little more but cost precision in a large store (0.63 → 0.46), alone or with the text. Not built; the switch that measured it was removed.
+- The translated text first brought noise on unrelated Spanish prompts (3 of 22) through function words counted as shared words ("sobre", "antes", "hacer"). The stopword list now covers them: 1 of 22.
+- On a copy of a real store (82 rules in use) with 400 real prompts replayed, 223 of them in Spanish: Spanish prompts that got a rule went from 112 to 161, English ones from 76 to 85, rules given in all from 269 to 397. Reading 36 of the gained ones, 16 were relevant, about the share the engine already has on real prompts. So it finds more, at the same hit rate, and gives more text to the agent.
+
