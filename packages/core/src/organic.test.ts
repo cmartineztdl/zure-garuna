@@ -104,6 +104,26 @@ describe("memory at action time", () => {
     expect(await g.inject({ prompt: "run npm test", cwd, agent: "claude-code", session: "s", dedupe: true })).toBe("");
   });
 
+  test("a command that contains a rule's trigger is held once, so the rule is read before it runs", async () => {
+    const g = engine();
+    const cwd = tempDir();
+    const n = g.store.create({ body: "Split the work into several commits grouped by change.", scope: "global" });
+    g.store.update(n.meta.id, (d) => void (d.meta.triggers = ["git commit"]));
+    const call = { tool: "Bash", input: { command: "git add -A && git commit -m 'everything'", description: "Save all the work" }, cwd, agent: "claude-code", session: "s" };
+    const first = await g.injectAction(call);
+    expect(first.hold).toBe(true);
+    expect(first.notice).toContain("several commits");
+    const again = await g.injectAction(call);
+    expect(again.hold).toBe(false);
+    expect(again.block).toBe("");
+    const off = engine(null, { actions: { holdOnTrigger: false } });
+    const m = off.store.create({ body: "Split the work into several commits grouped by change.", scope: "global" });
+    off.store.update(m.meta.id, (d) => void (d.meta.triggers = ["git commit"]));
+    const res = await off.injectAction(call);
+    expect(res.block).toContain("several commits");
+    expect(res.hold).toBe(false);
+  });
+
   test("an outward call is held with the rule as the reason; off and denied dirs do nothing", async () => {
     const g = engine();
     const cwd = tempDir();

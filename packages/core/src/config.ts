@@ -116,6 +116,7 @@ export const ConfigSchema = z.object({
       calMin: z.number().default(DEFAULT_ACTION_RETRIEVAL.calMin),
       lexWeight: z.number().default(DEFAULT_ACTION_RETRIEVAL.lexWeight),
       hold: z.array(z.string()).default(["^mcp__.*(send|post|publish|reply|comment|create_event|schedule)"]),
+      holdOnTrigger: z.boolean().default(true),
     })
     .prefault({}),
   extractor: ProviderSchema.default({ provider: "claude-cli", model: "haiku", bin: "claude", models: {} }),

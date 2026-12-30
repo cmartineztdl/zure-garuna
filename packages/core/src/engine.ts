@@ -157,7 +157,7 @@ export class Garuna {
       { ...this.config.retrieval, calMin: this.config.actions.calMin, lexWeight: this.config.actions.lexWeight },
     );
     if (sid && items.length) recordGiven(this.store, sid, [...seen, ...items.map((r) => r.id)]);
-    const hold = block !== "" && holdsTool(input.tool, this.config.actions.hold);
+    const hold = block !== "" && (holdsTool(input.tool, this.config.actions.hold) || (this.config.actions.holdOnTrigger && items.some((r) => r.trigger !== undefined)));
     return { block, hold, notice: hold ? `${HOLD_NOTICE}\n${block}` : "" };
   }
 

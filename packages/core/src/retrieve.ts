@@ -62,6 +62,7 @@ export interface Retrieved {
   scope: string;
   score: number;
   body: string;
+  trigger?: string;
 }
 
 const STOPWORDS = new Set(
@@ -238,7 +239,7 @@ async function retrieveText(
   also?: string,
 ): Promise<Retrieved[]> {
   const scored = await scoreText(prompt, scopes, deps, opts, false, { also });
-  return scored.filter((r) => r.chosen).map(({ id, scope, body, cos }) => ({ id, scope, body, score: cos }));
+  return scored.filter((r) => r.chosen).map(({ id, scope, body, cos, trigger }) => ({ id, scope, body, score: cos, ...(trigger ? { trigger } : {}) }));
 }
 
 /** Why each note would or would not be injected for a prompt: the closest `limit` notes with their scores. */

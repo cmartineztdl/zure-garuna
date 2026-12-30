@@ -615,8 +615,9 @@ function noteCard(n, score, ctx) {
   const exs = (n.meta.examples || []).slice(0, 2);
   const comesUp = !review ? null : fact("Comes up",
     always ? "At the start of every session, whatever the task."
-      : exs.length ? [h("div", { class: "muted" }, `${scopeLabel(n.meta.scope)}, for requests like:`), exs.map((x) => h("span", { class: "ex" }, `“${x}”`))]
-      : h("div", { class: "muted" }, `${scopeLabel(n.meta.scope)}. No example prompts yet: it is matched by the rule text.`));
+      : [exs.length ? [h("div", { class: "muted" }, `${scopeLabel(n.meta.scope)}, for requests like:`), exs.map((x) => h("span", { class: "ex" }, `“${x}”`))]
+        : h("div", { class: "muted" }, `${scopeLabel(n.meta.scope)}. No example prompts yet: it is matched by the rule text.`),
+        (n.meta.triggers || []).length ? h("div", { class: "muted" }, "Also whenever the agent is about to run ", n.meta.triggers.map((t, i) => [i ? ", " : "", h("code", {}, t)]), ". That command waits once, so the agent reads the rule first.") : null]);
   return h("div", { class: `card k-${scopeKind(n.meta.scope)}` },
     what ? h("div", { class: "proposal" }, what) : null,
     body,
