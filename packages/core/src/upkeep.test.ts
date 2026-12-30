@@ -519,3 +519,17 @@ describe("rules found from prompts in another language", () => {
   });
 });
 
+describe("several lessons about the same thing", () => {
+  test("one rule written from them takes their place and keeps what they were matched with", async () => {
+    const g = Garuna.open({ config: ConfigSchema.parse({ storePath: tempDir() }), embedder: new FakeEmbedder(), llm: null });
+    const a = g.store.create({ body: "Split work into small commits.", scope: "global", status: "inbox" });
+    const b = g.store.create({ body: "Commit each group as it is finished.", scope: "global", status: "inbox" });
+    g.store.update(a.meta.id, (d) => { d.meta.examples = ["Commit and push"]; d.meta.triggers = ["git commit"]; });
+    g.store.update(b.meta.id, (d) => void (d.meta.examples = ["Save this to git"]));
+    const one = await g.combine([a.meta.id, b.meta.id], { text: "Split work into small commits and commit each group as it is finished." });
+    expect(one.meta).toMatchObject({ status: "active", examples: ["Commit and push", "Save this to git"], triggers: ["git commit"] });
+    expect(g.store.get(a.meta.id)!.meta).toMatchObject({ status: "superseded", superseded_by: one.meta.id });
+    expect(g.store.get(b.meta.id)!.meta.status).toBe("superseded");
+  });
+});
+

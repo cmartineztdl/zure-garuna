@@ -358,7 +358,12 @@ export class Garuna {
         source: { agent: "dashboard", date: new Date().toISOString().slice(0, 10) },
       });
       const examples = [...new Set(notes.flatMap((n) => n.meta.examples ?? []))].slice(0, 6);
-      if (examples.length) this.store.update(result.meta.id, (d) => void (d.meta.examples = examples));
+      const triggers = [...new Set(notes.flatMap((n) => n.meta.triggers ?? []))].slice(0, 12);
+      if (examples.length || triggers.length)
+        this.store.update(result.meta.id, (d) => {
+          if (examples.length) d.meta.examples = examples;
+          if (triggers.length) d.meta.triggers = triggers;
+        });
       this.store.supersede(result.meta.id, notes.map((n) => n.meta.id));
     }
     clearSuggestions(this.store, notes.map((n) => n.meta.id));
