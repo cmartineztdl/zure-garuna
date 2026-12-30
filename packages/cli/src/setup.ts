@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { configPath, loadConfig, LocalEmbedder, writeDefaultConfig } from "@zure-garuna/core";
+import { configPath, LocalEmbedder, loadConfig, writeDefaultConfig } from "@zure-garuna/core";
 import { claudeStatus, installClaude, installOpencode } from "./agents";
 
 export interface SetupOptions {
@@ -97,7 +97,9 @@ export async function runSetup(opts: SetupOptions, io: SetupIO): Promise<boolean
   if (claude) {
     const status = claudeStatus();
     if (status === "plugin") out("     Claude Code  already connected (plugin)");
-    else if (await io.confirm(status === "settings" ? "Claude Code is connected. Refresh its hooks?" : "Claude Code found. Connect it?", true)) {
+    else if (
+      await io.confirm(status === "settings" ? "Claude Code is connected. Refresh its hooks?" : "Claude Code found. Connect it?", true)
+    ) {
       const { path, backup } = installClaude();
       out(`     Claude Code  connected: hooks in ${path}${backup ? ` (backup: ${backup})` : ""}`);
     } else out("     Claude Code  skipped");

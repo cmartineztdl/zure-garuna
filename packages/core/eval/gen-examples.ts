@@ -4,9 +4,9 @@
 // Run: bun eval/gen-examples.ts [--langs en,es] [--out retrieval-examples.json]
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createLLM, generateSituations, loadConfig } from "../src";
 import { NOTES } from "./fixtures/retrieval";
 import { CLUSTER_NOTES, DISTRACTORS } from "./fixtures/retrieval-extended";
+import { createLLM, generateSituations, loadConfig } from "./internals";
 
 const arg = (k: string) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : undefined);
 const langs = arg("--langs")?.split(",").filter(Boolean) ?? [];
@@ -21,7 +21,11 @@ const triggers: Record<string, string[]> = {};
 const BATCH = 20;
 for (let i = 0; i < keys.length; i += BATCH) {
   const batch = keys.slice(i, i + BATCH);
-  const found = await generateSituations(llm, batch.map((k) => all[k]!), langs);
+  const found = await generateSituations(
+    llm,
+    batch.map((k) => all[k]!),
+    langs,
+  );
   batch.forEach((k, j) => {
     result[k] = found[j]!.examples;
     if (found[j]!.triggers) triggers[k] = found[j]!.triggers!;

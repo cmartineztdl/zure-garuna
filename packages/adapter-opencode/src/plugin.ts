@@ -1,7 +1,21 @@
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { callServer, finishSession, Garuna, isDenied, serverAlive, spawnDetached, staleSessions, toolSummary, trackSession, type Turn } from "@zure-garuna/core";
-import { Plugin } from "@opencode/plugin";
+// Types only: at runtime the SDK would bring some 200 packages to every install, and all that is
+// used of it, `Plugin.define`, returns its argument.
+import type { Plugin } from "@opencode/plugin";
+import {
+  callServer,
+  finishSession,
+  Garuna,
+  isDenied,
+  logError,
+  serverAlive,
+  spawnDetached,
+  staleSessions,
+  type Turn,
+  toolSummary,
+  trackSession,
+} from "@zure-garuna/core";
 
 export const AGENT = "opencode";
 const LEARN_DEBOUNCE_MS = 2 * 60_000;
@@ -11,14 +25,20 @@ const SWEEP_IDLE_MS = 30 * 60_000;
 const SERVER_TIMEOUT_MS = 800;
 
 /** Minimal shape of OpenCode V2 session messages we read (see @opencode/schema session-message). */
-type AnyPart = { type?: string; text?: string; name?: string; state?: { status?: string; input?: unknown; error?: { type?: string; message?: string } } };
+type AnyPart = {
+  type?: string;
+  text?: string;
+  name?: string;
+  state?: { status?: string; input?: unknown; error?: { type?: string; message?: string } };
+};
 type AnyMessage = { type?: string; text?: string; content?: AnyPart[] };
 
 /**
  * A tool call the user refused. OpenCode's exact error shape for a denied permission is not
  * documented, so this matches defensively on the error's type or message.
  */
-const isRejection = (p: AnyPart) => p.state?.status === "error" && /reject|denied|permission/i.test(`${p.state.error?.type ?? ""} ${p.state.error?.message ?? ""}`);
+const isRejection = (p: AnyPart) =>
+  p.state?.status === "error" && /reject|denied|permission/i.test(`${p.state.error?.type ?? ""} ${p.state.error?.message ?? ""}`);
 
 /** OpenCode messages → turns: user text, assistant text, one-line actions and rejections. */
 export function toTurns(messages: readonly AnyMessage[]): Turn[] {
@@ -77,15 +97,7 @@ export async function injectBlock(g: Garuna, req: InjectRequest, call: typeof ca
   return g.inject(req);
 }
 
-function logError(g: Garuna | null, err: unknown) {
-  try {
-    const dir = join(g?.config.storePath ?? "/tmp", "logs");
-    mkdirSync(dir, { recursive: true });
-    appendFileSync(join(dir, "garuna.log"), `${new Date().toISOString()} opencode ${(err as Error)?.stack ?? err}\n`);
-  } catch {}
-}
-
-export default Plugin.define({
+const plugin: Plugin.Plugin = {
   id: "zure-garuna",
   async setup(ctx) {
     if (process.env.GARUNA_SKIP === "1") return;
@@ -93,7 +105,7 @@ export default Plugin.define({
     try {
       g = Garuna.open();
     } catch (err) {
-      logError(null, err);
+      logError(null, "opencode", err);
       return;
     }
     const garuna = g;
@@ -105,9 +117,12 @@ export default Plugin.define({
     // Start the shared server if garuna is installed and it isn't running (never blocks setup).
     const bin = Bun.which("garuna");
     if (bin)
-      void serverAlive(garuna.config, 200).then((up) => {
-        if (!up) spawnDetached([bin, "serve", "--quiet"]);
-      }, () => {});
+      void serverAlive(garuna.config, 200).then(
+        (up) => {
+          if (!up) spawnDetached([bin, "serve", "--quiet"]);
+        },
+        () => undefined,
+      );
 
     // 1. Retrieve once per prompt. Never edit event.prompt: edits persist into history.
     registrations.push(
@@ -115,9 +130,12 @@ export default Plugin.define({
         try {
           const text = event.prompt.text;
           if (!isDenied(cwd, garuna.config.privacy.denylist)) trackSession(garuna.store, { agent: AGENT, session: event.sessionID, cwd });
-          cache.set(event.sessionID, text.trim() ? await injectBlock(garuna, { prompt: text, cwd, agent: AGENT, session: event.sessionID }) : "");
+          cache.set(
+            event.sessionID,
+            text.trim() ? await injectBlock(garuna, { prompt: text, cwd, agent: AGENT, session: event.sessionID }) : "",
+          );
         } catch (err) {
-          logError(garuna, err);
+          logError(garuna.config, "opencode", err);
         }
       }),
     );
@@ -129,7 +147,7 @@ export default Plugin.define({
           const always = garuna.alwaysBlock(cwd, { agent: AGENT, session: event.sessionID });
           if (always) event.system.push({ type: "text", text: always });
         } catch (err) {
-          logError(garuna, err);
+          logError(garuna.config, "opencode", err);
         }
         const block = cache.get(event.sessionID);
         if (block) event.system.push({ type: "text", text: block });
@@ -158,7 +176,7 @@ export default Plugin.define({
         }
         return true;
       } catch (err) {
-        logError(garuna, err);
+        logError(garuna.config, "opencode", err);
         return false;
       }
     };
@@ -191,4 +209,6 @@ export default Plugin.define({
       garuna.close();
     };
   },
-});
+};
+
+export default plugin;

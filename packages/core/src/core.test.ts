@@ -56,7 +56,10 @@ describe("store", () => {
     expect(store.get(old.meta.id)!.meta).toMatchObject({ status: "superseded", superseded_by: neu.meta.id });
     expect(store.get(neu.meta.id)!.meta.supersedes).toEqual([old.meta.id]);
     expect(store.list().notes).toHaveLength(2);
-    const types = readFileSync(store.eventsPath, "utf8").trim().split("\n").map((l) => JSON.parse(l).type);
+    const types = readFileSync(store.eventsPath, "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l).type);
     expect(types).toEqual(["created", "created", "status", "superseded"]);
   });
 
@@ -124,7 +127,12 @@ describe("index + retrieval", () => {
     store.setStatus(rejected.meta.id, "rejected");
     await index.sync();
 
-    const hits = await retrieve("how should rails controllers handle try catch errors", ["global", "stack:rails"], { index, embedder }, opts);
+    const hits = await retrieve(
+      "how should rails controllers handle try catch errors",
+      ["global", "stack:rails"],
+      { index, embedder },
+      opts,
+    );
     expect(hits.map((h) => h.id)).toEqual([rails.meta.id]);
   });
 
@@ -156,7 +164,8 @@ describe("index + retrieval", () => {
     expect(short.bonus).toBe(2); // full bonus: a short prompt
     expect(short.z).toBeCloseTo(short.base + short.bonus);
 
-    const long = "the sidebar looks odd on my laptop and clicking cancel does nothing, also maybe let me change the label and the group of a card while editing";
+    const long =
+      "the sidebar looks odd on my laptop and clicking cancel does nothing, also maybe let me change the label and the group of a card while editing";
     const [row] = (await explain(long, ["global"], { index, embedder }, opts)).filter((r) => r.id === n.meta.id);
     expect(row!.shared).toEqual(["chang"]);
     expect(row!.bonus).toBeLessThan(0.6); // one ordinary word in a long message is not a reason
@@ -166,7 +175,9 @@ describe("index + retrieval", () => {
     expect(old.bonus).toBe(1);
     // explain marks exactly what retrieve returns.
     const hits = await retrieve("change the configuration", ["global"], { index, embedder }, opts);
-    const marked = (await explain("change the configuration", ["global"], { index, embedder }, opts)).filter((r) => r.chosen).map((r) => r.id);
+    const marked = (await explain("change the configuration", ["global"], { index, embedder }, opts))
+      .filter((r) => r.chosen)
+      .map((r) => r.id);
     expect(marked).toEqual(hits.map((h) => h.id));
   });
 
@@ -174,7 +185,13 @@ describe("index + retrieval", () => {
     const { store, embedder, index } = setup();
     store.create({ body: "Use bun test for unit tests.", scope: "global" });
     await index.sync();
-    const { block } = await inject("SECRET-PROMPT run unit tests with bun", ["global"], { index, embedder, store }, { agent: "claude-code" }, opts);
+    const { block } = await inject(
+      "SECRET-PROMPT run unit tests with bun",
+      ["global"],
+      { index, embedder, store },
+      { agent: "claude-code" },
+      opts,
+    );
     expect(block).toContain("- [global] Use bun test for unit tests.");
     const log = readFileSync(store.eventsPath, "utf8");
     expect(log).toContain('"type":"injected"');
@@ -227,7 +244,11 @@ describe("always-on rules", () => {
   test("tagged always: in alwaysBlock, never in per-prompt retrieval", async () => {
     const { Garuna } = await import("./engine");
     const { ConfigSchema } = await import("./config");
-    const g = Garuna.open({ config: ConfigSchema.parse({ storePath: tempDir(), retrieval: { minScore: 0.1, smallPoolMinScore: 0.1 } }), embedder: new FakeEmbedder(), llm: null });
+    const g = Garuna.open({
+      config: ConfigSchema.parse({ storePath: tempDir(), retrieval: { minScore: 0.1, smallPoolMinScore: 0.1 } }),
+      embedder: new FakeEmbedder(),
+      llm: null,
+    });
     g.store.create({ body: "Reply in Spanish.", scope: "global", tags: ["always"] });
     g.store.create({ body: "Use bun test to run tests in Spanish projects.", scope: "global" });
     const cwd = tempDir();
@@ -278,7 +299,9 @@ describe("session sweep", () => {
     expect(store.getState("pending-claude-code-gone")).toBeNull(); // dropped, nothing to learn from
 
     for (let i = 0; i < 3; i++) failSession(store, "claude-code", "killed");
-    expect(staleSessions(store, "claude-code", { idleMs: 0, exclude: "current", now: Date.now() + 1000 }).map((s) => s.session)).toEqual(["busy"]); // "killed" given up after 3 failures
+    expect(staleSessions(store, "claude-code", { idleMs: 0, exclude: "current", now: Date.now() + 1000 }).map((s) => s.session)).toEqual([
+      "busy",
+    ]); // "killed" given up after 3 failures
   });
 });
 
@@ -288,7 +311,9 @@ describe("stats and notice", () => {
     const store = new Store(tempDir());
     const a = store.create({ body: "Use bun.", scope: "global" });
     const b = store.create({ body: "Old unused rule.", scope: "global" });
-    store.update(b.meta.id, (n) => { n.meta.created = "2020-01-01T00:00:00Z"; });
+    store.update(b.meta.id, (n) => {
+      n.meta.created = "2020-01-01T00:00:00Z";
+    });
     const c = store.create({ body: "Inbox rule.", scope: "global", status: "inbox" });
     store.setStatus(c.meta.id, "rejected");
     store.log({ type: "injected", agent: "claude-code", hits: [{ id: a.meta.id, score: 0.9 }] });
@@ -296,7 +321,16 @@ describe("stats and notice", () => {
     store.log({ type: "injected", agent: "preview", hits: [{ id: a.meta.id, score: 0.9 }] });
     store.log({ type: "learned", created: 2, duplicates: 1 });
     const st = computeStats(store, 30);
-    expect(st).toMatchObject({ prompts: 2, promptsWithHits: 1, avgHits: 0.5, byAgent: { "claude-code": 1, opencode: 1 }, learnRuns: 1, created: 2, duplicates: 1, rejected: 1 });
+    expect(st).toMatchObject({
+      prompts: 2,
+      promptsWithHits: 1,
+      avgHits: 0.5,
+      byAgent: { "claude-code": 1, opencode: 1 },
+      learnRuns: 1,
+      created: 2,
+      duplicates: 1,
+      rejected: 1,
+    });
     expect(st.topNotes[0]).toMatchObject({ id: a.meta.id, count: 1 });
     expect(st.neverInjected.map((n) => n.id)).toEqual([b.meta.id]);
   });
@@ -308,7 +342,9 @@ describe("stats and notice", () => {
     store.create({ body: "Manual rule.", scope: "global" });
     store.create({ body: "Learned rule.", scope: "global", source: { agent: "claude-code" } });
     store.create({ body: "Learned, unsure.", scope: "global", status: "inbox", source: { agent: "opencode" } });
-    expect(takeLearnedNotice(store)).toBe("Zure Garuna learned 2 rules since your last session: 1 active, 1 waiting for review (garuna inbox).");
+    expect(takeLearnedNotice(store)).toBe(
+      "Zure Garuna learned 2 rules since your last session: 1 active, 1 waiting for review (garuna inbox).",
+    );
     expect(takeLearnedNotice(store)).toBe("");
   });
 });

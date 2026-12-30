@@ -10,10 +10,16 @@
   },
   "scripts": {
     "test": "bun run --filter '*' test",
-    "typecheck": "bun run --filter '*' typecheck"
+    "typecheck": "bun run --filter '*' typecheck",
+    "lint": "biome check --error-on-warnings .",
+    "format": "biome check --write .",
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
+    "coverage": "bun scripts/check-coverage.ts",
+    "smoke": "bun scripts/build-npm.ts && bun scripts/smoke-npm.ts"
   },
   "devDependencies": {
-    "typescript": "^7.1.2",
-    "@types/bun": "^1.5.0"
+    "@biomejs/biome": "2.6.12",
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
   }
 }

@@ -5,19 +5,25 @@ import { ConfigSchema } from "./config";
 import { Garuna } from "./engine";
 import type { LLM } from "./extract";
 import { computeStats, noteHistory, usageByNote } from "./stats";
-import { FakeEmbedder, tempDir } from "./testing";
+import { FakeEmbedder, quoting, tempDir } from "./testing";
 import { dismissSuggestion, readSuggestions } from "./tidy";
 import { failureNote, parseClaudeTranscript } from "./transcript";
 
 const DAY = 86_400_000;
 
 function engine(llm: LLM | null = null, over: Record<string, unknown> = {}) {
-  const config = ConfigSchema.parse({ storePath: tempDir(), learn: { minUserMessages: 1, conflictThreshold: 0.5, reviewBroad: false }, retrieval: { minScore: 0.2, smallPoolMinScore: 0.2, calMin: 1 }, ...over });
+  const config = ConfigSchema.parse({
+    storePath: tempDir(),
+    learn: { minUserMessages: 1, conflictThreshold: 0.5, reviewBroad: false },
+    retrieval: { minScore: 0.2, smallPoolMinScore: 0.2, calMin: 1 },
+    ...over,
+  });
   return Garuna.open({ config, embedder: new FakeEmbedder(), llm });
 }
 
 /** Appends an event with a chosen time (store.log always stamps "now"). */
-const logAt = (g: Garuna, ts: number, e: Record<string, unknown>) => appendFileSync(g.store.eventsPath, JSON.stringify({ ts: new Date(ts).toISOString(), ...e }) + "\n");
+const logAt = (g: Garuna, ts: number, e: Record<string, unknown>) =>
+  appendFileSync(g.store.eventsPath, JSON.stringify({ ts: new Date(ts).toISOString(), ...e }) + "\n");
 
 class Scripted implements LLM {
   readonly name = "scripted";
@@ -25,11 +31,19 @@ class Scripted implements LLM {
   constructor(private answers: { lessons?: unknown[]; relation?: string; text?: string; conflict?: boolean } = {}) {}
   async complete(system: string, user: string) {
     this.calls.push({ system, user });
-    if (system.includes("decide when to show")) return JSON.stringify({ examples: (user.match(/^RULE \d+:/gm) ?? []).map(() => ["an example prompt"]) });
-    if (system.includes("compare a NEW rule")) return JSON.stringify({ relations: (user.match(/^OLD \d+:/gm) ?? []).map(() => this.answers.relation ?? "unrelated") });
-    if (system.includes("Every rule must be written in")) return JSON.stringify({ texts: (user.match(/^RULE \d+: .*$/gm) ?? []).map((l) => (/siempre|nunca/i.test(l) ? "Always use bun, never npm. Run `bun add`." : null)) });
-    if (system.includes("You will get a TASK")) return JSON.stringify({ text: this.answers.text ?? "", ...(this.answers.conflict ? { conflict: true } : {}) });
-    return JSON.stringify({ lessons: this.answers.lessons ?? [] });
+    if (system.includes("decide when to show"))
+      return JSON.stringify({ examples: (user.match(/^RULE \d+:/gm) ?? []).map(() => ["an example prompt"]) });
+    if (system.includes("compare a NEW rule"))
+      return JSON.stringify({ relations: (user.match(/^OLD \d+:/gm) ?? []).map(() => this.answers.relation ?? "unrelated") });
+    if (system.includes("Every rule must be written in"))
+      return JSON.stringify({
+        texts: (user.match(/^RULE \d+: .*$/gm) ?? []).map((l) =>
+          /siempre|nunca/i.test(l) ? "Always use bun, never npm. Run `bun add`." : null,
+        ),
+      });
+    if (system.includes("You will get a TASK"))
+      return JSON.stringify({ text: this.answers.text ?? "", ...(this.answers.conflict ? { conflict: true } : {}) });
+    return JSON.stringify({ lessons: quoting(this.answers.lessons ?? [], user) });
   }
 }
 
@@ -78,7 +92,9 @@ describe("memory at action time", () => {
   test("action text: shell commands and MCP calls only", () => {
     expect(actionText("Bash", { command: "npm test", description: "Run the test suite" })).toBe("Run the test suite");
     expect(actionText("Bash", { command: "npm test" })).toBe("npm test");
-    expect(actionText("mcp__slack__slack_send_message", { channel_id: "C0123", message: "We shipped the new release today" })).toBe("slack: slack send message\nWe shipped the new release today");
+    expect(actionText("mcp__slack__slack_send_message", { channel_id: "C0123", message: "We shipped the new release today" })).toBe(
+      "slack: slack send message\nWe shipped the new release today",
+    );
     expect(actionText("Read", { file_path: "/x" })).toBe("");
     expect(actionText("Bash", {})).toBe("");
     expect(holdsTool("mcp__slack__slack_send_message", ConfigSchema.parse({}).actions.hold)).toBe(true);
@@ -93,7 +109,9 @@ describe("memory at action time", () => {
     const first = await g.injectAction({ tool: "Bash", input: { command: "npm test" }, cwd, agent: "claude-code", session: "s" });
     expect(first.block).toContain("bun test");
     expect(first.hold).toBe(false);
-    expect((await g.injectAction({ tool: "Bash", input: { command: "npm test" }, cwd, agent: "claude-code", session: "s" })).block).toBe("");
+    expect((await g.injectAction({ tool: "Bash", input: { command: "npm test" }, cwd, agent: "claude-code", session: "s" })).block).toBe(
+      "",
+    );
     await g.injectAction({ tool: "Bash", input: { command: "ls -la" }, cwd, agent: "claude-code", session: "s" });
     await g.injectAction({ tool: "Read", input: { file_path: "/x" }, cwd, agent: "claude-code", session: "s" });
     const events = g.store.events().filter((e) => e.type === "injected");
@@ -109,7 +127,13 @@ describe("memory at action time", () => {
     const cwd = tempDir();
     const n = g.store.create({ body: "Split the work into several commits grouped by change.", scope: "global" });
     g.store.update(n.meta.id, (d) => void (d.meta.triggers = ["git commit"]));
-    const call = { tool: "Bash", input: { command: "git add -A && git commit -m 'everything'", description: "Save all the work" }, cwd, agent: "claude-code", session: "s" };
+    const call = {
+      tool: "Bash",
+      input: { command: "git add -A && git commit -m 'everything'", description: "Save all the work" },
+      cwd,
+      agent: "claude-code",
+      session: "s",
+    };
     const first = await g.injectAction(call);
     expect(first.hold).toBe(true);
     expect(first.notice).toContain("several commits");
@@ -119,10 +143,22 @@ describe("memory at action time", () => {
     const word = engine();
     const w = word.store.create({ body: "Tickets of the billing board need a label.", scope: "global" });
     word.store.update(w.meta.id, (d) => void (d.meta.triggers = ["BILL"]));
-    const read = await word.injectAction({ tool: "Bash", input: { command: "tracker view BILL-12" }, cwd, agent: "claude-code", session: "s" });
+    const read = await word.injectAction({
+      tool: "Bash",
+      input: { command: "tracker view BILL-12" },
+      cwd,
+      agent: "claude-code",
+      session: "s",
+    });
     expect(read.block).toContain("billing board");
     expect(read.hold).toBe(false);
-    const about = await g.injectAction({ tool: "mcp__docs__edit_page", input: { text: "The page explains that git commit is held once" }, cwd, agent: "claude-code", session: "other" });
+    const about = await g.injectAction({
+      tool: "mcp__docs__edit_page",
+      input: { text: "The page explains that git commit is held once" },
+      cwd,
+      agent: "claude-code",
+      session: "other",
+    });
     expect(about.block).toContain("several commits");
     expect(about.hold).toBe(false);
     const off = engine(null, { actions: { holdOnTrigger: false } });
@@ -137,7 +173,12 @@ describe("memory at action time", () => {
     const g = engine();
     const cwd = tempDir();
     g.store.create({ body: "Keep every Slack message brief and informal.", scope: "global" });
-    const call = { tool: "mcp__slack__slack_send_message", input: { message: "A long formal Slack message to everyone" }, cwd, agent: "claude-code" };
+    const call = {
+      tool: "mcp__slack__slack_send_message",
+      input: { message: "A long formal Slack message to everyone" },
+      cwd,
+      agent: "claude-code",
+    };
     const res = await g.injectAction({ ...call, session: "a" });
     expect(res.hold).toBe(true);
     expect(res.notice).toContain("call the tool again");
@@ -170,7 +211,17 @@ describe("learning more than corrections", () => {
   ];
 
   test("a discovery always waits for review, is never global, and keeps its kind", async () => {
-    const llm = new Scripted({ lessons: [{ text: "Publish to npm from an interactive terminal: two-factor approval can't complete otherwise.", scope: "global", tags: ["npm"], confidence: 0.95, kind: "discovery" }] });
+    const llm = new Scripted({
+      lessons: [
+        {
+          text: "Publish to npm from an interactive terminal: two-factor approval can't complete otherwise.",
+          scope: "global",
+          tags: ["npm"],
+          confidence: 0.95,
+          kind: "discovery",
+        },
+      ],
+    });
     const g = engine(llm);
     const res = await g.learn({ turns, cwd: tempDir(), agent: "claude-code", session: "s" });
     const o = res.lessons[0]!.outcome;
@@ -182,14 +233,24 @@ describe("learning more than corrections", () => {
   });
 
   test("discoveries can be turned off", async () => {
-    const llm = new Scripted({ lessons: [{ text: "Publish to npm from an interactive terminal.", scope: "project", tags: [], confidence: 0.7, kind: "discovery" }] });
+    const llm = new Scripted({
+      lessons: [{ text: "Publish to npm from an interactive terminal.", scope: "project", tags: [], confidence: 0.7, kind: "discovery" }],
+    });
     const g = engine(llm, { learn: { minUserMessages: 1, discoveries: false } });
     expect((await g.learn({ turns, cwd: tempDir(), agent: "claude-code" })).lessons).toHaveLength(0);
     expect(llm.calls[0]!.system).toContain("Never extract something the agent found out");
   });
 
   test("temporary circumstances get an expiry date; review mode sends everything to the inbox", async () => {
-    const lessons = [{ text: "Publish releases by hand while the CI minutes are used up.", scope: "project", tags: ["release"], confidence: 0.9, expires_in_days: 20 }];
+    const lessons = [
+      {
+        text: "Publish releases by hand while the CI minutes are used up.",
+        scope: "project",
+        tags: ["release"],
+        confidence: 0.9,
+        expires_in_days: 20,
+      },
+    ];
     const g = engine(new Scripted({ lessons }));
     const a = await g.learn({ turns, cwd: tempDir(), agent: "claude-code" });
     const note = g.store.get((a.lessons[0]!.outcome as { id: string }).id)!;
@@ -201,12 +262,17 @@ describe("learning more than corrections", () => {
   });
 
   test("failed actions are kept as one line; a turn of failures alone is not a user message", async () => {
-    expect(failureNote("Exit code 1\nnpm error code EOTP\nnpm error This operation requires a one-time password.")).toBe("[failed: npm error code EOTP]");
+    expect(failureNote("Exit code 1\nnpm error code EOTP\nnpm error This operation requires a one-time password.")).toBe(
+      "[failed: npm error code EOTP]",
+    );
     expect(failureNote("Exit code 1")).toBeNull();
     const t = parseClaudeTranscript(
       [
         { type: "user", message: { role: "user", content: "publish it" } },
-        { type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", name: "Bash", input: { command: "npm publish" } }] } },
+        {
+          type: "assistant",
+          message: { role: "assistant", content: [{ type: "tool_use", name: "Bash", input: { command: "npm publish" } }] },
+        },
         { type: "user", message: { role: "user", content: [{ type: "tool_result", is_error: true, content: "npm error code EOTP" }] } },
       ]
         .map((l) => JSON.stringify(l))
@@ -227,19 +293,29 @@ describe("tidy", () => {
     logAt(g, now - 2 * DAY, { type: "injected", agent: "claude-code", session: "s", hits: [{ id: used.meta.id, score: 0.9 }] });
     const res = await g.tidy();
     expect(res.suggestions).toHaveLength(0); // both are new
-    const later = await (await import("./tidy")).tidy({ store: g.store, index: g.index, embedder: g.embedder, llm: null }, g.config, { now });
+    const later = await (await import("./tidy")).tidy({ store: g.store, index: g.index, embedder: g.embedder, llm: null }, g.config, {
+      now,
+    });
     expect(later.suggestions).toEqual([{ id: old.meta.id, kind: "unused", detail: "Never injected in 100 days." }]);
     expect(readSuggestions(g.store)).toHaveLength(1);
     dismissSuggestion(g.store, old.meta.id, "unused");
     expect(readSuggestions(g.store)).toHaveLength(0);
-    const again = await (await import("./tidy")).tidy({ store: g.store, index: g.index, embedder: g.embedder, llm: null }, g.config, { now });
+    const again = await (await import("./tidy")).tidy({ store: g.store, index: g.index, embedder: g.embedder, llm: null }, g.config, {
+      now,
+    });
     expect(again.suggestions).toHaveLength(0);
   });
 
   test("suggests moving a rule injected in most sessions to a static rules file", async () => {
     const g = engine(null, { tidy: { graduateMinSessions: 4 } });
     const n = g.store.create({ body: "Use bun test for unit tests.", scope: "global" });
-    for (let i = 0; i < 5; i++) logAt(g, Date.now() - DAY, { type: "injected", agent: "claude-code", session: `s${i}`, hits: i < 4 ? [{ id: n.meta.id, score: 0.9 }] : [] });
+    for (let i = 0; i < 5; i++)
+      logAt(g, Date.now() - DAY, {
+        type: "injected",
+        agent: "claude-code",
+        session: `s${i}`,
+        hits: i < 4 ? [{ id: n.meta.id, score: 0.9 }] : [],
+      });
     const res = await g.tidy();
     expect(res.suggestions).toMatchObject([{ id: n.meta.id, kind: "graduate" }]);
     expect(res.suggestions[0]!.detail).toContain("4 of the last 5 sessions");
@@ -276,7 +352,9 @@ describe("tidy", () => {
   });
 
   test("rules that overlap without being identical are still offered as a merge", async () => {
-    const g = engine(new Scripted({ relation: "unrelated", text: "Run unit tests with bun test, not jest; use --watch locally." }), { tidy: { mergeThreshold: 0.85 } });
+    const g = engine(new Scripted({ relation: "unrelated", text: "Run unit tests with bun test, not jest; use --watch locally." }), {
+      tidy: { mergeThreshold: 0.85 },
+    });
     g.store.create({ body: "Run unit tests with bun test not jest.", scope: "global" });
     g.store.create({ body: "Run unit tests with bun test never jest.", scope: "global" });
     expect((await g.tidy()).proposals).toMatchObject([{ kind: "merge" }]);
@@ -295,7 +373,8 @@ describe("tidy", () => {
 
   test("proposes one global rule for a rule repeated across projects", async () => {
     const g = engine(new Scripted({ text: "Write commit messages as Conventional Commits." }));
-    for (const p of ["a/one", "b/two", "c/three"]) g.store.create({ body: "Commit messages follow conventional commits.", scope: `project:${p}` });
+    for (const p of ["a/one", "b/two", "c/three"])
+      g.store.create({ body: "Commit messages follow conventional commits.", scope: `project:${p}` });
     const res = await g.tidy();
     expect(res.proposals).toMatchObject([{ kind: "generalise" }]);
     expect(res.proposals[0]!.replaces).toHaveLength(3);

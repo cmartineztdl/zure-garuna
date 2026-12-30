@@ -3,19 +3,34 @@
 // per-category results on the extended suite, and latency.
 //
 // Run: bun run eval:retrieval [--suite base|extended|both|actions|all] [--lex-short <words>] [--model <id>] [--record]
+//        [--check] (every suite at the default threshold only; fails when worse than fixtures/retrieval-baseline.json)
 //        [--scoring pool|calibrated] [--no-examples] [--no-followup] [--prompts es] [--translate]
 import { appendFileSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { actionText, actionTriggerText, cosine, DEFAULT_ACTION_RETRIEVAL, DEFAULT_EMBEDDING_MODEL, DEFAULT_RETRIEVAL, LocalEmbedder, NoteIndex, type RetrievalOptions, retrieve, Store } from "../src";
-import { ACTION_CASES, SLACK_NOTE } from "./fixtures/retrieval-actions";
 import { CASES, NOTES } from "./fixtures/retrieval";
+import { ACTION_CASES, SLACK_NOTE } from "./fixtures/retrieval-actions";
 import { BASE_OK, CLUSTER_NOTES, DISTRACTORS, EXTRA_CASES } from "./fixtures/retrieval-extended";
+import {
+  actionText,
+  actionTriggerText,
+  cosine,
+  DEFAULT_ACTION_RETRIEVAL,
+  DEFAULT_EMBEDDING_MODEL,
+  DEFAULT_RETRIEVAL,
+  LocalEmbedder,
+  NoteIndex,
+  type RetrievalOptions,
+  releaseModels,
+  retrieve,
+  Store,
+} from "./internals";
 
 const arg = (k: string) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : undefined);
 const flag = (k: string) => process.argv.includes(k);
 const model = arg("--model") ?? DEFAULT_EMBEDDING_MODEL;
-const suiteArg = arg("--suite") ?? "both";
+const check = flag("--check");
+const suiteArg = check ? "all" : (arg("--suite") ?? "both");
 const scoring = (arg("--scoring") ?? DEFAULT_RETRIEVAL.scoring) as RetrievalOptions["scoring"];
 const useExamples = !flag("--no-examples");
 const useFollowup = !flag("--no-followup");
@@ -32,7 +47,8 @@ const examples: Record<string, string[]> = useExamples && existsSync(EXAMPLES_PA
 const commands = (examples as unknown as { _triggers?: Record<string, string[]> })._triggers ?? {};
 const translate = flag("--translate");
 const promptLang = arg("--prompts");
-const fixture = (name: string) => (existsSync(join(import.meta.dir, "fixtures", name)) ? JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name), "utf8")) : {});
+const fixture = (name: string) =>
+  existsSync(join(import.meta.dir, "fixtures", name)) ? JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name), "utf8")) : {};
 const translations: Record<string, { text?: string }> = translate ? fixture("retrieval-translations-es.json") : {};
 const promptsIn: Record<string, string> = promptLang ? fixture(`retrieval-prompts-${promptLang}.json`) : {};
 const inLang = (s: string) => promptsIn[s] ?? s;
@@ -42,17 +58,42 @@ const base: Case[] = CASES.map((c) => ({ ...c, category: c.expect.length ? "base
 const distractors = Object.fromEntries(DISTRACTORS.map((d, i) => [`d${i}`, d]));
 const suites = {
   base: { notes: NOTES, cases: base },
-  extended: { notes: { ...NOTES, ...CLUSTER_NOTES, ...distractors }, cases: [...base.map((c) => ({ ...c, ok: BASE_OK[c.prompt] })), ...EXTRA_CASES] },
+  extended: {
+    notes: { ...NOTES, ...CLUSTER_NOTES, ...distractors },
+    cases: [...base.map((c) => ({ ...c, ok: BASE_OK[c.prompt] })), ...EXTRA_CASES],
+  },
   // Tool calls instead of prompts (the PreToolUse path), against the whole extended store.
   actions: {
     notes: { ...NOTES, ...CLUSTER_NOTES, ...distractors, ...SLACK_NOTE },
-    cases: ACTION_CASES.map((c): Case => ({ prompt: actionText(c.tool, c.input), also: actionTriggerText(c.tool, c.input), expect: c.expect, ok: c.ok, category: c.expect.length ? (c.tool === "Bash" ? "shell" : "mcp") : "negative" })),
+    cases: ACTION_CASES.map(
+      (c): Case => ({
+        prompt: actionText(c.tool, c.input),
+        also: actionTriggerText(c.tool, c.input),
+        expect: c.expect,
+        ok: c.ok,
+        category: c.expect.length ? (c.tool === "Bash" ? "shell" : "mcp") : "negative",
+      }),
+    ),
   },
 };
 
 const thresholdKey = scoring === "calibrated" ? "calMin" : "zMin";
-const sweep = scoring === "calibrated" ? [2.0, 2.5, 3.0, 3.25, 3.5, 3.75, 4.0, 4.5, 5.0] : [1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5];
+const sweep =
+  scoring === "calibrated" ? [2.0, 2.5, 3.0, 3.25, 3.5, 3.75, 4.0, 4.5, 5.0] : [1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5];
 const promptDef = DEFAULT_RETRIEVAL[thresholdKey];
+
+/** The least each suite may score at the default threshold. The margin covers differences between CPUs of one platform. */
+type Score = { precision: number; recall: number; noise: number };
+const platform = `${process.platform}-${process.arch}`;
+const baseline: Record<string, Score> | undefined = check ? fixture("retrieval-baseline.json")[platform] : {};
+if (!baseline) {
+  console.error(
+    `No baseline for ${platform}: the model scores differently on each platform. Measure it on main and add it to the fixture.`,
+  );
+  process.exit(1);
+}
+const CHECK_MARGIN = 0.03;
+const worse: string[] = [];
 
 const lines: string[] = [];
 const log = (s = "") => {
@@ -62,17 +103,26 @@ const log = (s = "") => {
 const date = new Date().toISOString().slice(0, 10);
 log(`\n## Retrieval — ${date} — ${model}`);
 log("");
-log(`Scoring: ${scoring}; word bonus fades past ${lexShort || "∞"} content words; examples: ${useExamples && Object.keys(examples).length ? "on" : "off"}; follow-up context: ${useFollowup ? `on (≤ ${followupMaxWords} content words)` : "off"}${unrelatedPrev ? "; every other prompt preceded by an unrelated one" : ""}.`);
+log(
+  `Scoring: ${scoring}; word bonus fades past ${lexShort || "∞"} content words; examples: ${useExamples && Object.keys(examples).length ? "on" : "off"}; follow-up context: ${useFollowup ? `on (≤ ${followupMaxWords} content words)` : "off"}${unrelatedPrev ? "; every other prompt preceded by an unrelated one" : ""}.`,
+);
 if (translate || promptLang) log(`Prompts: ${promptLang ?? "as written"}; rule text also matched in Spanish: ${translate ? "yes" : "no"}.`);
 
-for (const name of (suiteArg === "both" ? ["base", "extended"] : suiteArg === "all" ? ["base", "extended", "actions"] : [suiteArg]) as (keyof typeof suites)[]) {
+for (const name of (suiteArg === "both"
+  ? ["base", "extended"]
+  : suiteArg === "all"
+    ? ["base", "extended", "actions"]
+    : [suiteArg]) as (keyof typeof suites)[]) {
   const { notes } = suites[name];
-  const cases: Case[] = name === "actions" ? suites[name].cases : suites[name].cases.map((c) => ({ ...c, prompt: inLang(c.prompt), ...(c.prev ? { prev: inLang(c.prev) } : {}) }));
+  const cases: Case[] =
+    name === "actions"
+      ? suites[name].cases
+      : suites[name].cases.map((c) => ({ ...c, prompt: inLang(c.prompt), ...(c.prev ? { prev: inLang(c.prev) } : {}) }));
   // Action text has its own, stricter thresholds (calibrated scoring only).
   const forActions = name === "actions" && scoring === "calibrated";
   const def = forActions ? DEFAULT_ACTION_RETRIEVAL.calMin : promptDef;
   const suiteOpts = forActions ? { lexWeight: DEFAULT_ACTION_RETRIEVAL.lexWeight } : {};
-  const ths = forActions ? [4.0, 4.5, 5.0, 5.5, 6.0] : sweep;
+  const ths = check ? [def] : forActions ? [4.0, 4.5, 5.0, 5.5, 6.0] : sweep;
   const store = new Store(mkdtempSync(join(tmpdir(), "garuna-eval-")));
   const keyOf = new Map<string, string>();
   for (const [key, body] of Object.entries(notes)) {
@@ -97,16 +147,43 @@ for (const name of (suiteArg === "both" ? ["base", "extended"] : suiteArg === "a
     if (vs.some((v) => cosine(q!, v) >= 0.95)) nearCopy.add(c.prompt);
   }
 
-  type Row = { th: number; p: number; r: number; rClean: number; f05: number; noise: number; cats: Map<string, { tp: number; fp: number; fn: number; noisy: number; n: number }>; misses: string[]; extras: string[] };
+  type Row = {
+    th: number;
+    p: number;
+    r: number;
+    rClean: number;
+    f05: number;
+    noise: number;
+    cats: Map<string, { tp: number; fp: number; fn: number; noisy: number; n: number }>;
+    misses: string[];
+    extras: string[];
+  };
   const rows: Row[] = [];
   const lat: number[] = [];
   for (const th of ths) {
-    let tp = 0, fp = 0, fn = 0, noise = 0, tpClean = 0, fnClean = 0;
+    let tp = 0,
+      fp = 0,
+      fn = 0,
+      noise = 0,
+      tpClean = 0,
+      fnClean = 0;
     const cats: Row["cats"] = new Map();
-    const misses: string[] = [], extras: string[] = [];
+    const misses: string[] = [],
+      extras: string[] = [];
     for (const c of cases) {
       t = performance.now();
-      const got = (await retrieve(c.prompt, ["global"], { index, embedder }, { ...DEFAULT_RETRIEVAL, scoring, followupMaxWords, lexShort, ...suiteOpts, [thresholdKey]: th }, { ...(useFollowup ? { prev: c.prev ?? (unrelatedPrev ? cases[(cases.indexOf(c) + 7) % cases.length]!.prompt : undefined) } : {}), also: c.also })).map((r) => keyOf.get(r.id)!);
+      const got = (
+        await retrieve(
+          c.prompt,
+          ["global"],
+          { index, embedder },
+          { ...DEFAULT_RETRIEVAL, scoring, followupMaxWords, lexShort, ...suiteOpts, [thresholdKey]: th },
+          {
+            ...(useFollowup ? { prev: c.prev ?? (unrelatedPrev ? cases[(cases.indexOf(c) + 7) % cases.length]!.prompt : undefined) } : {}),
+            also: c.also,
+          },
+        )
+      ).map((r) => keyOf.get(r.id)!);
       lat.push(performance.now() - t);
       const ok = new Set([...c.expect, ...(c.ok ?? [])]);
       const ctp = got.filter((k) => c.expect.includes(k)).length;
@@ -122,33 +199,64 @@ for (const name of (suiteArg === "both" ? ["base", "extended"] : suiteArg === "a
       const noisy = !c.expect.length && cfp.length > 0;
       if (noisy) noise++;
       const cat = cats.get(c.category) ?? { tp: 0, fp: 0, fn: 0, noisy: 0, n: 0 };
-      cats.set(c.category, { tp: cat.tp + ctp, fp: cat.fp + cfp.length, fn: cat.fn + missed.length, noisy: cat.noisy + (noisy ? 1 : 0), n: cat.n + 1 });
+      cats.set(c.category, {
+        tp: cat.tp + ctp,
+        fp: cat.fp + cfp.length,
+        fn: cat.fn + missed.length,
+        noisy: cat.noisy + (noisy ? 1 : 0),
+        n: cat.n + 1,
+      });
       if (missed.length) misses.push(`${c.prev ? `(after "${c.prev}") ` : ""}${c.prompt} → ${missed.join(", ")}`);
       if (cfp.length) extras.push(`${c.prompt} → ${cfp.join(", ")}`);
     }
-    const p = tp / Math.max(1, tp + fp), r = tp / Math.max(1, tp + fn);
-    rows.push({ th, p, r, rClean: tpClean / Math.max(1, tpClean + fnClean), f05: (1.25 * p * r) / Math.max(1e-9, 0.25 * p + r), noise, cats, misses, extras });
+    const p = tp / Math.max(1, tp + fp),
+      r = tp / Math.max(1, tp + fn);
+    rows.push({
+      th,
+      p,
+      r,
+      rClean: tpClean / Math.max(1, tpClean + fnClean),
+      f05: (1.25 * p * r) / Math.max(1e-9, 0.25 * p + r),
+      noise,
+      cats,
+      misses,
+      extras,
+    });
   }
   lat.sort((a, b) => a - b);
   const negatives = cases.filter((c) => !c.expect.length).length;
   const cur = rows.reduce((best, r) => (Math.abs(r.th - def) < Math.abs(best.th - def) ? r : best));
   log("");
   log(`### Suite: ${name} — ${Object.keys(notes).length} notes, ${cases.length} prompts (${negatives} negatives)`);
-  if (forActions) log(`Tool calls matched through actionText(), triggers also looked for in the tool name and raw command; lexWeight ${DEFAULT_ACTION_RETRIEVAL.lexWeight}.`);
-  log(`Index build ${Math.round(buildMs)} ms (incl. model load). retrieve() p50 ${lat[Math.floor(lat.length / 2)]!.toFixed(1)} ms, p95 ${lat[Math.floor(lat.length * 0.95)]!.toFixed(1)} ms.`);
+  if (forActions)
+    log(
+      `Tool calls matched through actionText(), triggers also looked for in the tool name and raw command; lexWeight ${DEFAULT_ACTION_RETRIEVAL.lexWeight}.`,
+    );
+  log(
+    `Index build ${Math.round(buildMs)} ms (incl. model load). retrieve() p50 ${lat[Math.floor(lat.length / 2)]!.toFixed(1)} ms, p95 ${lat[Math.floor(lat.length * 0.95)]!.toFixed(1)} ms.`,
+  );
   log("");
-  if (nearCopy.size) log(`Near-copies (an example ≥ 0.95 cosine to the test prompt), excluded from "recall*": ${[...nearCopy].map((p) => `"${p}"`).join(", ")}.`);
+  if (nearCopy.size)
+    log(
+      `Near-copies (an example ≥ 0.95 cosine to the test prompt), excluded from "recall*": ${[...nearCopy].map((p) => `"${p}"`).join(", ")}.`,
+    );
   log("");
   log(`| ${thresholdKey} | precision | recall | recall* | F0.5 | negatives with noise |`);
   log("|---|---|---|---|---|---|");
-  for (const r of rows) log(`| ${r.th.toFixed(2)}${r === cur ? " (default)" : ""} | ${r.p.toFixed(2)} | ${r.r.toFixed(2)} | ${r.rClean.toFixed(2)} | ${r.f05.toFixed(2)} | ${r.noise}/${negatives} |`);
+  for (const r of rows)
+    log(
+      `| ${r.th.toFixed(2)}${r === cur ? " (default)" : ""} | ${r.p.toFixed(2)} | ${r.r.toFixed(2)} | ${r.rClean.toFixed(2)} | ${r.f05.toFixed(2)} | ${r.noise}/${negatives} |`,
+    );
   if (name !== "base") {
     log("");
     log("At default, by category:");
     log("");
     log("| category | prompts | precision | recall | noisy negatives |");
     log("|---|---|---|---|---|");
-    for (const [k, v] of [...cur.cats].sort()) log(`| ${k} | ${v.n} | ${(v.tp / Math.max(1, v.tp + v.fp)).toFixed(2)} | ${v.tp + v.fn ? (v.tp / (v.tp + v.fn)).toFixed(2) : "–"} | ${v.tp + v.fn ? "–" : `${v.noisy}/${v.n}`} |`);
+    for (const [k, v] of [...cur.cats].sort())
+      log(
+        `| ${k} | ${v.n} | ${(v.tp / Math.max(1, v.tp + v.fp)).toFixed(2)} | ${v.tp + v.fn ? (v.tp / (v.tp + v.fn)).toFixed(2) : "–"} | ${v.tp + v.fn ? "–" : `${v.noisy}/${v.n}`} |`,
+      );
   }
   log("");
   log("Missed at default:");
@@ -157,5 +265,20 @@ for (const name of (suiteArg === "both" ? ["base", "extended"] : suiteArg === "a
   log("Noise at default:");
   for (const m of cur.extras) log(`- ${m}`);
   index.close();
+  if (check) {
+    const least = baseline[name];
+    if (!least) worse.push(`${name}: no baseline`);
+    else {
+      if (cur.p < least.precision - CHECK_MARGIN) worse.push(`${name}: precision ${cur.p.toFixed(2)}, was ${least.precision}`);
+      if (cur.r < least.recall - CHECK_MARGIN) worse.push(`${name}: recall ${cur.r.toFixed(2)}, was ${least.recall}`);
+      if (cur.noise > least.noise) worse.push(`${name}: ${cur.noise} unrelated prompts got a rule, was ${least.noise}`);
+    }
+  }
+}
+if (worse.length) {
+  console.error(`\nRetrieval got worse than the baseline for ${platform}:\n- ${worse.join("\n- ")}`);
+  process.exitCode = 1;
 }
 if (flag("--record")) appendFileSync(join(import.meta.dir, "RESULTS.md"), lines.join("\n") + "\n");
+// Exiting with the model loaded can crash Bun during teardown, which would fail the check at random.
+await releaseModels();

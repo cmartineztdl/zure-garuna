@@ -19,7 +19,9 @@ export const EVENTS: { event: string; sub: string; timeout: number; matcher?: st
   { event: "SessionEnd", sub: "session-end", timeout: 2 },
 ];
 
-type Settings = { hooks?: Record<string, { matcher?: string; hooks: { type: string; command: string; timeout?: number; async?: boolean }[] }[]> } & Record<string, unknown>;
+type Settings = {
+  hooks?: Record<string, { matcher?: string; hooks: { type: string; command: string; timeout?: number; async?: boolean }[] }[]>;
+} & Record<string, unknown>;
 
 export function claudeSettingsPath(): string {
   return join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "settings.json");
@@ -46,7 +48,14 @@ export function withGaruna(s: Settings, garunaCmd = "garuna"): Settings {
   for (const { event, sub, timeout, matcher, async } of EVENTS) {
     (out.hooks[event] ??= []).push({
       ...(matcher ? { matcher } : {}),
-      hooks: [{ type: "command", command: `command -v ${garunaCmd} >/dev/null 2>&1 && ${garunaCmd} ${MARKER.split(" ").slice(1).join(" ")} ${sub} || true`, timeout, ...(async ? { async } : {}) }],
+      hooks: [
+        {
+          type: "command",
+          command: `command -v ${garunaCmd} >/dev/null 2>&1 && ${garunaCmd} ${MARKER.split(" ").slice(1).join(" ")} ${sub} || true`,
+          timeout,
+          ...(async ? { async } : {}),
+        },
+      ],
     });
   }
   return out;

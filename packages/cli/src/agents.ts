@@ -25,7 +25,10 @@ export function installOpencode(): string {
   const file = opencodePluginPath();
   mkdirSync(dirname(file), { recursive: true });
   rmSync(legacyOpencodePluginPath(), { force: true }); // never load the plugin twice
-  writeFileSync(file, `// Installed by Zure Garuna. Remove with \`garuna uninstall --opencode\`.\nexport { default } from ${JSON.stringify(opencodeEntry())};\n`);
+  writeFileSync(
+    file,
+    `// Installed by Zure Garuna. Remove with \`garuna uninstall --opencode\`.\nexport { default } from ${JSON.stringify(opencodeEntry())};\n`,
+  );
   return file;
 }
 

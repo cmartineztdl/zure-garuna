@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { ConfigSchema, Garuna } from "@zure-garuna/core";
-import { FakeEmbedder, tempDir } from "../../core/src/testing";
+import { FakeEmbedder, tempDir } from "@zure-garuna/core/testing";
 import { InjectionCache, injectBlock, toTurns } from "./plugin";
 
 test("toTurns keeps user text and assistant text parts, strips injected memory", () => {
@@ -35,7 +35,15 @@ test("toTurns summarises shell and edit actions and marks refused tool calls", (
       {
         type: "assistant",
         content: [
-          { type: "tool", name: "bash", state: { status: "error", input: { command: "npm install lodash" }, error: { type: "PermissionRejected", message: "user rejected" } } },
+          {
+            type: "tool",
+            name: "bash",
+            state: {
+              status: "error",
+              input: { command: "npm install lodash" },
+              error: { type: "PermissionRejected", message: "user rejected" },
+            },
+          },
           { type: "tool", name: "read", state: { status: "completed", input: { filePath: "/x/package.json" } } },
           { type: "tool", name: "edit", state: { status: "completed", input: { filePath: "/x/src/a.ts" } } },
         ],
@@ -51,7 +59,11 @@ test("toTurns summarises shell and edit actions and marks refused tool calls", (
 
 test("injectBlock prefers the warm server and falls back to the in-process engine", async () => {
   const dir = tempDir();
-  const g = Garuna.open({ config: ConfigSchema.parse({ storePath: dir, retrieval: { minScore: 0.2, smallPoolMinScore: 0.2, calMin: 1 } }), embedder: new FakeEmbedder(), llm: null });
+  const g = Garuna.open({
+    config: ConfigSchema.parse({ storePath: dir, retrieval: { minScore: 0.2, smallPoolMinScore: 0.2, calMin: 1 } }),
+    embedder: new FakeEmbedder(),
+    llm: null,
+  });
   g.store.create({ scope: "global", body: "Run the tests with bun test." });
   const req = { prompt: "how do I run the tests with bun", cwd: dir, agent: "opencode", session: "s1" };
   const seen: unknown[] = [];

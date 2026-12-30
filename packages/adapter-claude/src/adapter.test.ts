@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigSchema, Garuna } from "@zure-garuna/core";
-import { FakeEmbedder, tempDir } from "../../core/src/testing";
+import { FakeEmbedder, tempDir } from "@zure-garuna/core/testing";
 import { handleHook } from "./hooks";
 import { ACTION_MATCHER, EVENTS, updateSettingsFile, withGaruna, withoutGaruna } from "./settings";
 
@@ -68,12 +68,16 @@ describe("hooks", () => {
   });
 
   test("errors never escape", async () => {
-    const out = await handleHook("user-prompt-submit", { prompt: "x" }, {
-      config,
-      garuna: () => {
-        throw new Error("boom");
+    const out = await handleHook(
+      "user-prompt-submit",
+      { prompt: "x" },
+      {
+        config,
+        garuna: () => {
+          throw new Error("boom");
+        },
       },
-    });
+    );
     expect(out).toBe("");
     expect(readFileSync(join(config.storePath, "logs", "garuna.log"), "utf8")).toContain("boom");
   });
@@ -93,7 +97,11 @@ describe("session-start sweep", () => {
     trackSession(g.store, { agent: "claude-code", session: "killed", transcript: killed, cwd: dir }, Date.now() - 3600_000);
 
     const spawned: string[][] = [];
-    await handleHook("session-start", { session_id: "now", transcript_path: join(dir, "now.jsonl"), cwd: dir }, { config, garuna: () => g, spawn: (a) => spawned.push(a) });
+    await handleHook(
+      "session-start",
+      { session_id: "now", transcript_path: join(dir, "now.jsonl"), cwd: dir },
+      { config, garuna: () => g, spawn: (a) => spawned.push(a) },
+    );
     expect(spawned).toHaveLength(1);
     expect(spawned[0]).toEqual(expect.arrayContaining(["learn", "--session", "killed", "--transcript", killed]));
     expect(g.store.getState("pending-claude-code-now")).toMatchObject({ session: "now", cwd: dir });
@@ -103,12 +111,15 @@ describe("session-start sweep", () => {
 test("session-start shows the user what was learned, and gives the model the always-rules", async () => {
   const config = ConfigSchema.parse({ storePath: tempDir() });
   const g = Garuna.open({ config, embedder: new FakeEmbedder(), llm: null });
-  const deps = { config, garuna: () => g, spawn: () => {} };
+  const deps = { config, garuna: () => g, spawn: () => undefined };
   expect(await handleHook("session-start", { source: "startup", cwd: tempDir() }, deps)).toBe(""); // first run sets the marker
   g.store.create({ body: "Answer in Spanish.", scope: "global", tags: ["always"], source: { agent: "opencode" } });
   const out = JSON.parse(await handleHook("session-start", { source: "startup", cwd: tempDir() }, deps));
   expect(out.systemMessage).toBe("Zure Garuna learned 1 rule since your last session: 1 active.");
-  expect(out.hookSpecificOutput).toMatchObject({ hookEventName: "SessionStart", additionalContext: expect.stringContaining("Answer in Spanish.") });
+  expect(out.hookSpecificOutput).toMatchObject({
+    hookEventName: "SessionStart",
+    additionalContext: expect.stringContaining("Answer in Spanish."),
+  });
   // After compaction: rules again, no repeated notice.
   expect(JSON.parse(await handleHook("session-start", { source: "compact", cwd: tempDir() }, deps)).systemMessage).toBeUndefined();
 });
@@ -121,12 +132,19 @@ describe("memory at action time", () => {
   const deps = { config, garuna: () => g };
 
   test("a shell command gets the rule as context, with no permission decision", async () => {
-    const out = JSON.parse(await handleHook("pre-tool-use", { tool_name: "Bash", tool_input: { command: "npm test" }, cwd: tempDir(), session_id: "s" }, deps));
+    const out = JSON.parse(
+      await handleHook("pre-tool-use", { tool_name: "Bash", tool_input: { command: "npm test" }, cwd: tempDir(), session_id: "s" }, deps),
+    );
     expect(out.hookSpecificOutput).toEqual({ hookEventName: "PreToolUse", additionalContext: expect.stringContaining("bun test") });
   });
 
   test("an outward call is denied once with the rule, then goes through", async () => {
-    const input = { tool_name: "mcp__slack__slack_send_message", tool_input: { message: "A long formal Slack message to everyone" }, cwd: tempDir(), session_id: "s" };
+    const input = {
+      tool_name: "mcp__slack__slack_send_message",
+      tool_input: { message: "A long formal Slack message to everyone" },
+      cwd: tempDir(),
+      session_id: "s",
+    };
     const out = JSON.parse(await handleHook("pre-tool-use", input, deps));
     expect(out.hookSpecificOutput).toMatchObject({ hookEventName: "PreToolUse", permissionDecision: "deny" });
     expect(out.hookSpecificOutput.permissionDecisionReason).toContain("brief and informal");
@@ -137,7 +155,13 @@ describe("memory at action time", () => {
     expect(await handleHook("pre-tool-use", { tool_name: "Bash", tool_input: { command: "ls -la" }, cwd: tempDir() }, deps)).toBe("");
     expect(await handleHook("pre-tool-use", { tool_name: "Read", tool_input: { file_path: "/x" }, cwd: tempDir() }, deps)).toBe("");
     const off = ConfigSchema.parse({ storePath: config.storePath, actions: { enabled: false } });
-    expect(await handleHook("pre-tool-use", { tool_name: "Bash", tool_input: { command: "npm test" }, cwd: tempDir() }, { config: off, garuna: () => g })).toBe("");
+    expect(
+      await handleHook(
+        "pre-tool-use",
+        { tool_name: "Bash", tool_input: { command: "npm test" }, cwd: tempDir() },
+        { config: off, garuna: () => g },
+      ),
+    ).toBe("");
   });
 });
 
@@ -165,7 +189,11 @@ describe("learning during a session", () => {
   test("the clock starts when the session does", async () => {
     const { g, spawned, deps } = setup();
     const { trackSession } = await import("@zure-garuna/core");
-    trackSession(g.store, { agent: "claude-code", session: "s", transcript: input.transcript_path, cwd: input.cwd }, Date.now() - 30 * 60_000);
+    trackSession(
+      g.store,
+      { agent: "claude-code", session: "s", transcript: input.transcript_path, cwd: input.cwd },
+      Date.now() - 30 * 60_000,
+    );
     await handleHook("stop", input, deps);
     expect(spawned).toHaveLength(1);
   });
@@ -201,7 +229,10 @@ test("past sessions are listed newest first with the directory they ran in", asy
   writeFileSync(join(root, "-Users-x-proj", "notes.txt"), "x");
   const old = (Date.now() - 10 * 86_400_000) / 1000;
   utimesSync(b, old, old);
-  expect(listClaudeSessions({ root })).toMatchObject([{ session: "aaa", cwd: "/Users/x/proj" }, { session: "bbb", cwd: "" }]);
+  expect(listClaudeSessions({ root })).toMatchObject([
+    { session: "aaa", cwd: "/Users/x/proj" },
+    { session: "bbb", cwd: "" },
+  ]);
   expect(listClaudeSessions({ root, sinceMs: Date.now() - 86_400_000 })).toHaveLength(1);
   expect(listClaudeSessions({ root: join(root, "missing") })).toEqual([]);
 });

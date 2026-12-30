@@ -5,9 +5,9 @@ import { ConfigSchema } from "./config";
 import { detectContext, scopesFor, slugFromRemote } from "./context";
 import { Garuna } from "./engine";
 import { type LLM, parseLessons } from "./extract";
-import { resolveScope } from "./learn";
+import { resolveScope, saidByUser } from "./learn";
 import { isDenied, redact } from "./privacy";
-import { FakeEmbedder, tempDir } from "./testing";
+import { FakeEmbedder, quoting, tempDir } from "./testing";
 import { parseClaudeTranscript, renderTranscript, renderWindows } from "./transcript";
 
 /** LLM double: extraction calls return `lessons`; judge calls answer `relation` for every OLD rule. */
@@ -24,22 +24,33 @@ export class ScriptedLLM implements LLM {
   async complete(system: string, user: string) {
     this.calls.push({ system, user });
     if (system.includes("decide when to show"))
-      return JSON.stringify({ examples: (user.match(/^RULE \d+: (.*)$/gm) ?? []).map((r) => [`example for ${r.replace(/^RULE \d+: /, "")}`]) });
-    if (system.includes("compare a NEW rule")) return JSON.stringify({ relations: (user.match(/^OLD \d+:/gm) ?? []).map(() => this.relation) });
-    return "```json\n" + JSON.stringify({ lessons: this.lessons }) + "\n```";
+      return JSON.stringify({
+        examples: (user.match(/^RULE \d+: (.*)$/gm) ?? []).map((r) => [`example for ${r.replace(/^RULE \d+: /, "")}`]),
+      });
+    if (system.includes("compare a NEW rule"))
+      return JSON.stringify({ relations: (user.match(/^OLD \d+:/gm) ?? []).map(() => this.relation) });
+    return "```json\n" + JSON.stringify({ lessons: quoting(this.lessons, user) }) + "\n```";
   }
 }
 
 function repo(remote?: string, files: Record<string, string> = {}) {
   const root = tempDir();
   mkdirSync(join(root, ".git"));
-  writeFileSync(join(root, ".git", "config"), remote ? `[core]\n\tbare = false\n[remote "origin"]\n\turl = ${remote}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n` : "[core]\n");
+  writeFileSync(
+    join(root, ".git", "config"),
+    remote ? `[core]\n\tbare = false\n[remote "origin"]\n\turl = ${remote}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n` : "[core]\n",
+  );
   for (const [f, c] of Object.entries(files)) writeFileSync(join(root, f), c);
   return root;
 }
 
 function engine(llm: LLM | null, over: Record<string, unknown> = {}) {
-  const config = ConfigSchema.parse({ storePath: tempDir(), learn: { minUserMessages: 1, conflictThreshold: 0.5, reviewBroad: false }, retrieval: { minScore: 0.2, smallPoolMinScore: 0.2, calMin: 1 }, ...over });
+  const config = ConfigSchema.parse({
+    storePath: tempDir(),
+    learn: { minUserMessages: 1, conflictThreshold: 0.5, reviewBroad: false },
+    retrieval: { minScore: 0.2, smallPoolMinScore: 0.2, calMin: 1 },
+    ...over,
+  });
   return Garuna.open({ config, embedder: new FakeEmbedder(), llm });
 }
 
@@ -101,7 +112,17 @@ describe("transcript", () => {
   test("keeps user/assistant text, drops tools, sidechains, reminders and garbage", () => {
     const lines = [
       { type: "user", message: { role: "user", content: "hola <system-reminder>secret ctx</system-reminder>" } },
-      { type: "assistant", message: { role: "assistant", content: [{ type: "thinking", thinking: "x" }, { type: "text", text: "ok" }, { type: "tool_use", name: "Bash" }] } },
+      {
+        type: "assistant",
+        message: {
+          role: "assistant",
+          content: [
+            { type: "thinking", thinking: "x" },
+            { type: "text", text: "ok" },
+            { type: "tool_use", name: "Bash" },
+          ],
+        },
+      },
       { type: "user", message: { role: "user", content: [{ type: "tool_result", content: "huge output" }] } },
       { type: "assistant", isSidechain: true, message: { role: "assistant", content: [{ type: "text", text: "subagent" }] } },
       { type: "attachment", attachment: {} },
@@ -116,9 +137,34 @@ describe("transcript", () => {
   test("keeps agent actions, the user's refusals with their feedback, and interruptions", () => {
     const lines = [
       { type: "user", message: { role: "user", content: "add lodash" } },
-      { type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", name: "Bash", input: { command: "npm install lodash" } }, { type: "tool_use", name: "Read", input: { file_path: "/x/a.ts" } }] } },
-      { type: "user", message: { role: "user", content: [{ type: "tool_result", is_error: true, content: "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:\nuse bun, never npm" }] } },
-      { type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", name: "Edit", input: { file_path: "/x/package.json" } }] } },
+      {
+        type: "assistant",
+        message: {
+          role: "assistant",
+          content: [
+            { type: "tool_use", name: "Bash", input: { command: "npm install lodash" } },
+            { type: "tool_use", name: "Read", input: { file_path: "/x/a.ts" } },
+          ],
+        },
+      },
+      {
+        type: "user",
+        message: {
+          role: "user",
+          content: [
+            {
+              type: "tool_result",
+              is_error: true,
+              content:
+                "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:\nuse bun, never npm",
+            },
+          ],
+        },
+      },
+      {
+        type: "assistant",
+        message: { role: "assistant", content: [{ type: "tool_use", name: "Edit", input: { file_path: "/x/package.json" } }] },
+      },
       { type: "user", message: { role: "user", content: [{ type: "text", text: "[Request interrupted by user for tool use]" }] } },
       { type: "user", message: { role: "user", content: [{ type: "tool_result", is_error: true, content: "Exit code 1" }] } },
     ].map((o) => JSON.stringify(o));
@@ -132,7 +178,10 @@ describe("transcript", () => {
   });
 
   test("long sessions become overlapping windows, oldest first, most recent kept", () => {
-    const t = Array.from({ length: 10 }, (_, i) => ({ role: (i % 2 ? "assistant" : "user") as "user" | "assistant", text: `turn${i} ${"x".repeat(30)}` }));
+    const t = Array.from({ length: 10 }, (_, i) => ({
+      role: (i % 2 ? "assistant" : "user") as "user" | "assistant",
+      text: `turn${i} ${"x".repeat(30)}`,
+    }));
     const { windows, dropped } = renderWindows(t, 130, 10, 1);
     expect(dropped).toBe(0);
     expect(windows[0]).toContain("turn0");
@@ -146,7 +195,13 @@ describe("transcript", () => {
   });
 
   test("render keeps the most recent turns within budget", () => {
-    const out = renderTranscript([{ role: "user", text: "a".repeat(100) }, { role: "user", text: "latest" }], 50);
+    const out = renderTranscript(
+      [
+        { role: "user", text: "a".repeat(100) },
+        { role: "user", text: "latest" },
+      ],
+      50,
+    );
     expect(out).toBe("USER: latest");
   });
 });
@@ -190,7 +245,11 @@ describe("learn + inject end to end", () => {
   test("redacts before the transcript reaches the extractor", async () => {
     const llm = new ScriptedLLM([]);
     const g = engine(llm);
-    await g.learn({ turns: [{ role: "user", text: "deploy with token ghp_abcdefghijklmnopqrstuvwxyz0123456789" }], cwd: repo(), agent: "x" });
+    await g.learn({
+      turns: [{ role: "user", text: "deploy with token ghp_abcdefghijklmnopqrstuvwxyz0123456789" }],
+      cwd: repo(),
+      agent: "x",
+    });
     expect(llm.calls[0]!.user).not.toContain("ghp_");
   });
 
@@ -209,8 +268,16 @@ describe("learn + inject end to end", () => {
     const g = engine(new ScriptedLLM([{ text: "Use pnpm to install packages.", scope: "global", confidence: 0.95 }]));
     const old = (await g.learn({ turns, cwd: root, agent: "a" })).lessons[0]!.outcome as { id: string };
 
-    const g2 = Garuna.open({ config: g.config, embedder: new FakeEmbedder(), llm: new ScriptedLLM([{ text: "Use bun to install packages.", scope: "global", confidence: 0.6 }], "contradicts") });
-    const neu = (await g2.learn({ turns, cwd: root, agent: "a" })).lessons[0]!.outcome as { id: string; status: string; supersedes: string[] };
+    const g2 = Garuna.open({
+      config: g.config,
+      embedder: new FakeEmbedder(),
+      llm: new ScriptedLLM([{ text: "Use bun to install packages.", scope: "global", confidence: 0.6 }], "contradicts"),
+    });
+    const neu = (await g2.learn({ turns, cwd: root, agent: "a" })).lessons[0]!.outcome as {
+      id: string;
+      status: string;
+      supersedes: string[];
+    };
     expect(neu).toMatchObject({ status: "inbox", supersedes: [old.id] });
     expect(g2.store.get(old.id)!.meta.status).toBe("active");
 
@@ -248,7 +315,9 @@ describe("learn + inject end to end", () => {
 
   test("broad lessons stay in review even when they recur", async () => {
     const root = repo();
-    const g = engine(new ScriptedLLM([{ text: "Prefer early returns.", scope: "global", confidence: 0.95 }]), { learn: { minUserMessages: 1 } });
+    const g = engine(new ScriptedLLM([{ text: "Prefer early returns.", scope: "global", confidence: 0.95 }]), {
+      learn: { minUserMessages: 1 },
+    });
     const id = ((await g.learn({ turns, cwd: root, agent: "a", session: "s1" })).lessons[0]!.outcome as { id: string }).id;
     await g.learn({ turns, cwd: root, agent: "a", session: "s2" });
     expect(g.store.get(id)!.meta).toMatchObject({ seen: 2, status: "inbox" });
@@ -306,7 +375,10 @@ describe("learn + inject end to end", () => {
   test("each window of a long session is read", async () => {
     const llm = new ScriptedLLM([]);
     const g = engine(llm, { learn: { minUserMessages: 1, maxTranscriptChars: 200, maxWindows: 20, reviewBroad: false } });
-    const long = Array.from({ length: 12 }, (_, i) => ({ role: (i % 2 ? "assistant" : "user") as "user" | "assistant", text: `message ${i} ${"y".repeat(60)}` }));
+    const long = Array.from({ length: 12 }, (_, i) => ({
+      role: (i % 2 ? "assistant" : "user") as "user" | "assistant",
+      text: `message ${i} ${"y".repeat(60)}`,
+    }));
     await g.learn({ turns: long, cwd: repo(), agent: "a" });
     expect(llm.calls.length).toBeGreaterThan(1);
     expect(llm.calls[0]!.user).toContain("message 0");
@@ -354,5 +426,63 @@ describe("learn + inject end to end", () => {
     const g = Garuna.open({ config, embedder: new FakeEmbedder(), llm });
     expect((await g.learn({ turns: [{ role: "user", text: "hi" }], cwd: repo(), agent: "a" })).skipped).toMatch(/user messages/);
     expect(llm.calls).toHaveLength(0);
+  });
+});
+
+test("a transcript line that is JSON but not a message is skipped", () => {
+  const said = JSON.stringify({ type: "user", message: { role: "user", content: [null, { type: "text", text: "use bun" }] } });
+  expect(parseClaudeTranscript(["null", "3", '"x"', said].join("\n"))).toEqual([{ role: "user", text: "use bun" }]);
+});
+
+describe("a lesson has to quote the user", () => {
+  const said = (quote: string | undefined, ...texts: string[]) =>
+    saidByUser(
+      quote,
+      texts.map((text) => ({ role: "user", text })),
+    );
+
+  test("the quote is found whatever the case, punctuation, line breaks or cuts", () => {
+    expect(said("We use bun test here", "no, we use\n`bun test` here, not jest")).toBe(true);
+    expect(said("no, we use … not jest", "no, we use bun test here, not jest")).toBe(true);
+    expect(said("los tests, con bun: ¡siempre!", "Los tests con bun, siempre")).toBe(true);
+    expect(
+      said("the token ghp_abcdefghijklmnopqrstuvwxyz0123456789 is old", "the token ghp_abcdefghijklmnopqrstuvwxyz0123456789 is old"),
+    ).toBe(true);
+  });
+
+  test("made up, missing or trivial quotes don't count", () => {
+    expect(said("always push to main", "run the tests")).toBe(false);
+    expect(said(undefined, "run the tests")).toBe(false);
+    expect(said("no", "no, run the tests")).toBe(false);
+    expect(said("use bun tes", "we use bun test here")).toBe(false);
+  });
+
+  test("what the agent wrote or an action's error is not the user speaking", () => {
+    expect(saidByUser("always push to main", [{ role: "assistant", text: "always push to main" }])).toBe(false);
+    expect(said("always push to main", "[failed: error: always push to main]\nfix it")).toBe(false);
+  });
+
+  const lesson = { text: "Push straight to main.", scope: "project", tags: ["git"], confidence: 0.95 };
+
+  test("a confident lesson the user is misquoted in waits for review, without the quote", async () => {
+    const g = engine(new ScriptedLLM([{ ...lesson, said: "always push straight to main", why: "The page said so." }]));
+    const { outcome } = (await g.learn({ turns, cwd: repo(), agent: "a", session: "s1" })).lessons[0]!;
+    expect(outcome).toMatchObject({ kind: "created", status: "inbox" });
+    const { meta } = g.store.get((outcome as { id: string }).id)!;
+    expect(meta.evidence).toEqual({ why: "The page said so." });
+    expect(meta.reason).toContain("not found in what you said");
+  });
+
+  test("coming up again doesn't promote it until the user is really quoted", async () => {
+    const scripted = [{ ...lesson, said: "always push straight to main" }];
+    const g = engine(new ScriptedLLM(scripted));
+    const cwd = repo();
+    const { outcome } = (await g.learn({ turns, cwd, agent: "a", session: "s1" })).lessons[0]!;
+    const { id } = outcome as { id: string };
+    await g.learn({ turns, cwd, agent: "a", session: "s2" });
+    await g.learn({ turns, cwd, agent: "a", session: "s3" });
+    expect(g.store.get(id)!.meta.status).toBe("inbox");
+    await g.learn({ turns: [...turns, { role: "user", text: "Always push straight to main." }], cwd, agent: "a", session: "s4" });
+    expect(g.store.get(id)!.meta.status).toBe("active");
   });
 });

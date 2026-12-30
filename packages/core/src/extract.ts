@@ -47,7 +47,8 @@ Write it as an imperative rule that states the working approach and, briefly, wh
 const DISCOVERIES_OFF = `Never extract something the agent found out on its own.`;
 
 /** "auto" (or nothing) keeps the user's language; anything else is the one language every rule is written in. */
-export const fixedLanguage = (language?: string): string | null => (!language || language.trim().toLowerCase() === "auto" ? null : language.trim());
+export const fixedLanguage = (language?: string): string | null =>
+  !language || language.trim().toLowerCase() === "auto" ? null : language.trim();
 const KEEP_VERBATIM = "Keep commands, code, file names, product names and quoted text exactly as they are.";
 const languageLine = (language?: string) => {
   const l = fixedLanguage(language);
@@ -57,7 +58,10 @@ const languageLine = (language?: string) => {
 export const extractSystem = (opts: { discoveries?: boolean; language?: string } = {}) =>
   EXTRACT_SYSTEM.replace("{DISCOVERIES}", opts.discoveries === false ? DISCOVERIES_OFF : DISCOVERIES_ON)
     .replace("{LANGUAGE}", languageLine(opts.language))
-    .replace("{WHY_LANGUAGE}", fixedLanguage(opts.language) ? `Write it in ${fixedLanguage(opts.language)}.` : "Write it in the language the user used.");
+    .replace(
+      "{WHY_LANGUAGE}",
+      fixedLanguage(opts.language) ? `Write it in ${fixedLanguage(opts.language)}.` : "Write it in the language the user used.",
+    );
 
 export const TRANSLATE_SYSTEM = `You maintain a developer's long-term memory of rules for AI coding agents. Every rule must be written in {LANGUAGE}.
 
@@ -68,7 +72,13 @@ Respond with JSON only: {"texts":["…"|null, …]} with exactly one entry per R
 /** For each rule: its text in `language`, or null when it is already in it (or the model gave nothing usable). */
 export async function translateRules(llm: LLM, rules: string[], language: string): Promise<(string | null)[]> {
   if (rules.length === 0) return [];
-  const out = parseJsonObject(await llm.complete(TRANSLATE_SYSTEM.replaceAll("{LANGUAGE}", language), rules.map((r, i) => `RULE ${i + 1}: ${r}`).join("\n"), "translate")) as { texts?: unknown[] };
+  const out = parseJsonObject(
+    await llm.complete(
+      TRANSLATE_SYSTEM.replaceAll("{LANGUAGE}", language),
+      rules.map((r, i) => `RULE ${i + 1}: ${r}`).join("\n"),
+      "translate",
+    ),
+  ) as { texts?: unknown[] };
   const texts = Array.isArray(out.texts) ? out.texts : [];
   return rules.map((r, i) => {
     const t = texts[i];
@@ -92,7 +102,13 @@ Respond with JSON only: {"text":"…"}`;
 /** OLD with what NEW adds, as one rule; "" when there is nothing to add or the two can't be one rule. */
 export async function amendRule(llm: LLM, old: string, add: string, language?: string): Promise<string> {
   const lang = fixedLanguage(language);
-  const out = parseJsonObject(await llm.complete(AMEND_SYSTEM.replace("{LANGUAGE}", lang ? `in ${lang}` : "in the language of OLD"), `OLD: ${old}\nNEW: ${add}`, "amend")) as { text?: unknown };
+  const out = parseJsonObject(
+    await llm.complete(
+      AMEND_SYSTEM.replace("{LANGUAGE}", lang ? `in ${lang}` : "in the language of OLD"),
+      `OLD: ${old}\nNEW: ${add}`,
+      "amend",
+    ),
+  ) as { text?: unknown };
   const text = typeof out.text === "string" ? out.text.trim().slice(0, 600) : "";
   return text === old.trim() ? "" : text;
 }
@@ -119,13 +135,22 @@ export async function generateSituations(llm: LLM, rules: string[], languages: s
   const langs = languages.length
     ? `Write the prompts in these languages, spread evenly: ${languages.join(", ")}.`
     : "Write the prompts in the language the rule is written in.";
-  const out = parseJsonObject(await llm.complete(EXAMPLES_SYSTEM.replace("{LANGS}", langs), rules.map((r, i) => `RULE ${i + 1}: ${r}`).join("\n"), "examples")) as { rules?: unknown[]; examples?: unknown[] };
+  const out = parseJsonObject(
+    await llm.complete(EXAMPLES_SYSTEM.replace("{LANGS}", langs), rules.map((r, i) => `RULE ${i + 1}: ${r}`).join("\n"), "examples"),
+  ) as { rules?: unknown[]; examples?: unknown[] };
   const rows = Array.isArray(out.rules) ? out.rules : Array.isArray(out.examples) ? out.examples.map((examples) => ({ examples })) : [];
-  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean) : []);
+  const strings = (v: unknown) =>
+    Array.isArray(v)
+      ? v
+          .filter((x): x is string => typeof x === "string")
+          .map((x) => x.trim())
+          .filter(Boolean)
+      : [];
   const objects = rows.filter((r): r is Record<string, unknown> => !!r && typeof r === "object");
   const numbered = objects.length > 0 && objects.every((r) => Number.isInteger(r.rule));
   return rules.map((_, i) => {
-    const row = ((numbered ? objects.find((r) => r.rule === i + 1) : rows[i] && typeof rows[i] === "object" ? rows[i] : undefined) ?? {}) as Record<string, unknown>;
+    const row = ((numbered ? objects.find((r) => r.rule === i + 1) : rows[i] && typeof rows[i] === "object" ? rows[i] : undefined) ??
+      {}) as Record<string, unknown>;
     const triggers = [...new Set(strings(row.triggers).map((t) => t.toLowerCase()))].filter(usableTrigger).slice(0, 3);
     return { examples: strings(row.examples).slice(0, 6), ...(triggers.length ? { triggers } : {}) };
   });
@@ -202,11 +227,22 @@ export function turnedDownBlock(items: TurnedDown[] = []): string {
   return `<turned-down>\nThe developer reviewed these lessons, proposed from earlier sessions, and turned them down. Do not extract lessons of the same kind from this session.\n${lines.join("\n")}\n</turned-down>\n\n`;
 }
 
-export async function extractLessons(llm: LLM, transcript: string, ctx: { project: string; langs: string[]; stacks: string[] }, opts: { discoveries?: boolean; language?: string; turnedDown?: TurnedDown[] } = {}): Promise<Lesson[]> {
+export async function extractLessons(
+  llm: LLM,
+  transcript: string,
+  ctx: { project: string; langs: string[]; stacks: string[] },
+  opts: { discoveries?: boolean; language?: string; turnedDown?: TurnedDown[] } = {},
+): Promise<Lesson[]> {
   const user = `Project: ${ctx.project}\nLanguages: ${ctx.langs.join(", ") || "unknown"}\nStacks: ${ctx.stacks.join(", ") || "none"}\n\n${turnedDownBlock(opts.turnedDown)}<transcript>\n${transcript}\n</transcript>`;
   const lessons = parseLessons(await llm.complete(extractSystem(opts), user, "extract"));
   // Off means off, whatever the model returned; and a discovery is never a global rule.
-  return lessons.flatMap((l) => (l.kind !== "discovery" ? [l] : opts.discoveries === false ? [] : [{ ...l, scope: l.scope.trim().toLowerCase() === "global" ? "project" : l.scope, confidence: Math.min(l.confidence, 0.7) }]));
+  return lessons.flatMap((l) =>
+    l.kind !== "discovery"
+      ? [l]
+      : opts.discoveries === false
+        ? []
+        : [{ ...l, scope: l.scope.trim().toLowerCase() === "global" ? "project" : l.scope, confidence: Math.min(l.confidence, 0.7) }],
+  );
 }
 
 export type Relation = "duplicate" | "contradicts" | "refines" | "unrelated";
@@ -222,7 +258,17 @@ export async function judge(llm: LLM, newText: string, oldTexts: string[]): Prom
 
 const TIMEOUT_MS = 120_000;
 
-async function postJson(url: string, body: unknown, headers: Record<string, string> = {}): Promise<any> {
+/** The parts of an Ollama or OpenAI-compatible reply that are read. Not checked: each use allows for a missing one. */
+interface Reply {
+  model?: string;
+  message?: { content?: string };
+  choices?: { message?: { content?: string } }[];
+  prompt_eval_count?: number;
+  eval_count?: number;
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+}
+
+async function postJson(url: string, body: unknown, headers: Record<string, string> = {}): Promise<Reply> {
   const res = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json", ...headers },
@@ -230,7 +276,7 @@ async function postJson(url: string, body: unknown, headers: Record<string, stri
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`${url} → HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  return res.json();
+  return (await res.json()) as Reply;
 }
 
 function requireEnv(name: string): string {
@@ -255,7 +301,11 @@ const BETTER: Record<string, { from: string; curate: string }> = {
 export function modelFor(cfg: Exclude<ProviderConfig, { provider: "none" }>, purpose?: string): string {
   if (!purpose) return cfg.model;
   const better = BETTER[cfg.provider];
-  return cfg.models?.[purpose] ?? (TIDY_TASKS.has(purpose) ? cfg.models?.tidy : undefined) ?? (purpose === "curate" && better?.from === cfg.model ? better.curate : cfg.model);
+  return (
+    cfg.models?.[purpose] ??
+    (TIDY_TASKS.has(purpose) ? cfg.models?.tidy : undefined) ??
+    (purpose === "curate" && better?.from === cfg.model ? better.curate : cfg.model)
+  );
 }
 
 export function createLLM(cfg: ProviderConfig): LLM | null {
@@ -268,12 +318,28 @@ export function createLLM(cfg: ProviderConfig): LLM | null {
         async complete(system, user, purpose) {
           const proc = Bun.spawn(
             [
-              cfg.bin, "-p", "--model", modelFor(cfg, purpose), "--output-format", "json",
-              "--no-session-persistence", "--system-prompt", system, "--tools", "",
-              "--disable-slash-commands", "--strict-mcp-config",
+              cfg.bin,
+              "-p",
+              "--model",
+              modelFor(cfg, purpose),
+              "--output-format",
+              "json",
+              "--no-session-persistence",
+              "--system-prompt",
+              system,
+              "--tools",
+              "",
+              "--disable-slash-commands",
+              "--strict-mcp-config",
             ],
             // Neutral cwd so no project hooks/MCP load; GARUNA_SKIP stops our own hooks re-firing.
-            { cwd: tmpdir(), stdin: new TextEncoder().encode(user), stdout: "pipe", stderr: "pipe", env: { ...process.env, GARUNA_SKIP: "1" } },
+            {
+              cwd: tmpdir(),
+              stdin: new TextEncoder().encode(user),
+              stdout: "pipe",
+              stderr: "pipe",
+              env: { ...process.env, GARUNA_SKIP: "1" },
+            },
           );
           const timer = setTimeout(() => proc.kill(), TIMEOUT_MS);
           const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
@@ -283,7 +349,15 @@ export function createLLM(cfg: ProviderConfig): LLM | null {
           if (res.is_error || typeof res.result !== "string") throw new Error(`claude -p error: ${out.slice(0, 300)}`);
           // One entry per model that took part, with the CLI's own cost figure (list prices).
           for (const [model, u] of Object.entries(res.modelUsage ?? {}))
-            this.onUsage?.({ model, input: num(u.inputTokens), output: num(u.outputTokens), cacheRead: num(u.cacheReadInputTokens), cacheWrite: num(u.cacheCreationInputTokens), ...(typeof u.costUSD === "number" ? { cost: u.costUSD } : {}), purpose });
+            this.onUsage?.({
+              model,
+              input: num(u.inputTokens),
+              output: num(u.outputTokens),
+              cacheRead: num(u.cacheReadInputTokens),
+              cacheWrite: num(u.cacheCreationInputTokens),
+              ...(typeof u.costUSD === "number" ? { cost: u.costUSD } : {}),
+              purpose,
+            });
           return res.result;
         },
       };
@@ -294,7 +368,11 @@ export function createLLM(cfg: ProviderConfig): LLM | null {
           const { default: Anthropic } = await import("@anthropic-ai/sdk");
           // Explicit key env if set; otherwise the SDK resolves ANTHROPIC_API_KEY / AUTH_TOKEN / `ant auth login`.
           const apiKey = process.env[cfg.apiKeyEnv];
-          const client = new Anthropic({ ...(apiKey ? { apiKey } : {}), ...(cfg.baseUrl ? { baseURL: cfg.baseUrl } : {}), timeout: TIMEOUT_MS });
+          const client = new Anthropic({
+            ...(apiKey ? { apiKey } : {}),
+            ...(cfg.baseUrl ? { baseURL: cfg.baseUrl } : {}),
+            timeout: TIMEOUT_MS,
+          });
           const res = await client.messages.create({
             model: modelFor(cfg, purpose),
             max_tokens: 16000,
@@ -302,7 +380,14 @@ export function createLLM(cfg: ProviderConfig): LLM | null {
             system,
             messages: [{ role: "user", content: user }],
           });
-          this.onUsage?.({ model: res.model ?? modelFor(cfg, purpose), input: num(res.usage?.input_tokens), output: num(res.usage?.output_tokens), cacheRead: num(res.usage?.cache_read_input_tokens), cacheWrite: num(res.usage?.cache_creation_input_tokens), purpose });
+          this.onUsage?.({
+            model: res.model ?? modelFor(cfg, purpose),
+            input: num(res.usage?.input_tokens),
+            output: num(res.usage?.output_tokens),
+            cacheRead: num(res.usage?.cache_read_input_tokens),
+            cacheWrite: num(res.usage?.cache_creation_input_tokens),
+            purpose,
+          });
           if (res.stop_reason === "refusal") throw new Error("anthropic: request refused");
           return res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
         },
@@ -315,7 +400,10 @@ export function createLLM(cfg: ProviderConfig): LLM | null {
             model: modelFor(cfg, purpose),
             stream: false,
             format: "json",
-            messages: [{ role: "system", content: system }, { role: "user", content: user }],
+            messages: [
+              { role: "system", content: system },
+              { role: "user", content: user },
+            ],
           });
           this.onUsage?.({ model: modelFor(cfg, purpose), input: num(r.prompt_eval_count), output: num(r.eval_count), purpose });
           return r.message?.content ?? "";
@@ -327,10 +415,21 @@ export function createLLM(cfg: ProviderConfig): LLM | null {
         async complete(system, user, purpose) {
           const r = await postJson(
             `${cfg.baseUrl.replace(/\/$/, "")}/chat/completions`,
-            { model: modelFor(cfg, purpose), messages: [{ role: "system", content: system }, { role: "user", content: user }] },
+            {
+              model: modelFor(cfg, purpose),
+              messages: [
+                { role: "system", content: system },
+                { role: "user", content: user },
+              ],
+            },
             { authorization: `Bearer ${requireEnv(cfg.apiKeyEnv)}` },
           );
-          this.onUsage?.({ model: r.model ?? modelFor(cfg, purpose), input: num(r.usage?.prompt_tokens), output: num(r.usage?.completion_tokens), purpose });
+          this.onUsage?.({
+            model: r.model ?? modelFor(cfg, purpose),
+            input: num(r.usage?.prompt_tokens),
+            output: num(r.usage?.completion_tokens),
+            purpose,
+          });
           return r.choices?.[0]?.message?.content ?? "";
         },
       };

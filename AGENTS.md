@@ -18,7 +18,8 @@ the doc in the same change and say so.
   equivalent exists (`bun:sqlite`, `Bun.file`, `Bun.spawn`).
 - Bun workspaces monorepo under `packages/`: core, cli, adapter-claude,
   adapter-opencode, web, tui.
-- `bun install` · `bun run test` · `bun run typecheck` ·
+- `bun install` · `bun run test` · `bun run typecheck` · `bun run lint` ·
+  `bun run format` (Biome; applies the safe fixes) ·
   `bun scripts/check-versions.ts` · `bun scripts/build-npm.ts` (the npm
   package users install; it bundles everything and brings its own Bun)
 - Evals (in `packages/core`): `bun run eval:retrieval` (local, free),
@@ -44,6 +45,8 @@ the doc in the same change and say so.
   append the results to `packages/core/eval/RESULTS.md` with `--record`.
 - **Privacy first.** Every transcript passes through redaction before any
   provider call. Respect the directory denylist in both inject and learn paths.
+- **The local server is a target.** Read `SECURITY.md` before touching a route,
+  the token, the dashboard's page policy or what is written without review.
 - **Recursion guard.** Anything that spawns an agent CLI sets `GARUNA_SKIP=1`,
   and every hook entrypoint checks it first.
 - Do not write Claude or OpenCode hook and plugin APIs from memory. Use the
@@ -65,4 +68,18 @@ They live in `.claude/skills/`, which Claude Code and OpenCode both discover:
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`…), small PRs.
 - Code, comments, docs and commit messages in English. Memory content can be
   in any language, so retrieval must handle multilingual text.
+- `bun install` turns on `.githooks/pre-commit`: lint on the staged files, then
+  the typecheck. CI runs the same and more. Don't skip it with `--no-verify`.
+- CI also fails when total coverage drops (`bun run coverage`), when retrieval
+  scores under `eval/fixtures/retrieval-baseline.json` for its platform
+  (`bun run eval:retrieval --check`), when the built npm package doesn't work
+  once installed (`bun run smoke`), or when users would install a dependency
+  with a known serious vulnerability. A better score moves the baseline up in
+  the same change; a worse one needs its reason in `RESULTS.md`.
+- The linter holds the package boundaries (`overrides` in `biome.json`): core
+  imports no other package, adapters and UIs import only core, nobody reaches
+  into another package's files, and there are no import cycles. What core
+  offers is listed by name in `packages/core/src/index.ts`; test doubles come
+  from `@zure-garuna/core/testing`.
+- An ignored lint rule (`biome-ignore`) says why. An empty `catch` does too.
 - Prefer tests in `bun test` next to the code (`*.test.ts`).

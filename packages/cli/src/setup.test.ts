@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { tempDir } from "../../core/src/testing";
+import { tempDir } from "@zure-garuna/core/testing";
 import { runSetup, type SetupIO } from "./setup";
 
 const saved = { ...process.env };
@@ -14,14 +14,19 @@ afterEach(() => {
 
 function sandbox(found: string[], answers: Record<string, boolean> = {}, language?: string) {
   const dir = tempDir();
-  Object.assign(process.env, { GARUNA_CONFIG: join(dir, "config.json"), GARUNA_STORE: join(dir, "store"), CLAUDE_CONFIG_DIR: join(dir, "claude"), XDG_CONFIG_HOME: join(dir, "xdg") });
+  Object.assign(process.env, {
+    GARUNA_CONFIG: join(dir, "config.json"),
+    GARUNA_STORE: join(dir, "store"),
+    CLAUDE_CONFIG_DIR: join(dir, "claude"),
+    XDG_CONFIG_HOME: join(dir, "xdg"),
+  });
   mkdirSync(join(dir, "claude"), { recursive: true });
   const lines: string[] = [];
   const asked: string[] = [];
   let warmed = 0;
   const io: SetupIO = {
     out: (l = "") => void lines.push(l),
-    status: () => {},
+    status: () => undefined,
     confirm: async (q, def) => {
       asked.push(q);
       const key = Object.keys(answers).find((k) => q.includes(k));
@@ -39,7 +44,15 @@ function sandbox(found: string[], answers: Record<string, boolean> = {}, languag
     },
     doctor: async ({ skipModel }) => [`doctor skipModel=${skipModel}`],
   };
-  return { dir, io, lines, asked, warmed: () => warmed, settings: join(dir, "claude", "settings.json"), plugin: join(dir, "xdg", "opencode", "plugins", "zure-garuna.ts") };
+  return {
+    dir,
+    io,
+    lines,
+    asked,
+    warmed: () => warmed,
+    settings: join(dir, "claude", "settings.json"),
+    plugin: join(dir, "xdg", "opencode", "plugins", "zure-garuna.ts"),
+  };
 }
 
 test("connects the agents it finds, loads the model, and is safe to repeat", async () => {

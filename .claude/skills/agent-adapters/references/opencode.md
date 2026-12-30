@@ -19,6 +19,9 @@ V2**.
   in `opencode.json`. The key is **plural**. Local paths must be directories.
 - Package: depends on `@opencode/plugin`, and exports `"."` or `"./server"`
   (plus optional `"./tui"`).
+- Our plugin imports the SDK's **types only** and exports the plain object:
+  `Plugin.define` returns its argument (checked in 2.6.6), and the SDK as a
+  runtime dependency brought some 200 packages to every install. Keep it so.
 
 ## Shape
 

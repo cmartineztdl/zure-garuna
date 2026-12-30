@@ -4,8 +4,8 @@
 // This calls a real model (cost!). Fixtures are synthetic.
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
-import { CURATE_SYSTEM, createLLM, curate, type CurateProposal, type CurateRule, type LLMUsage, loadConfig, modelFor } from "../src";
 import { CURATE_CASES } from "./fixtures/curate";
+import { CURATE_SYSTEM, type CurateProposal, type CurateRule, createLLM, curate, type LLMUsage, loadConfig, modelFor } from "./internals";
 
 const arg = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
 const runs = Number(arg("--runs") ?? 3);
@@ -17,14 +17,32 @@ const used: LLMUsage[] = [];
 llm.onUsage = (u) => used.push(u);
 
 const same = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
-let wanted = 0, found = 0, wrong = 0, damaged = 0, proposed = 0, quiet = 0, quietOk = 0;
+let wanted = 0,
+  found = 0,
+  wrong = 0,
+  damaged = 0,
+  proposed = 0,
+  quiet = 0,
+  quietOk = 0;
 const notes: string[] = [];
 for (const c of CURATE_CASES.filter((c) => !arg("--only") || c.name.includes(arg("--only")!))) {
-  const rules: CurateRule[] = c.rules.map((r) => ({ id: r.key, scope: r.scope ?? "global", body: r.body, always: r.always ?? false, given: r.given ?? 0, sessions: r.sessions ?? 0, corrected: r.corrected ?? 0, ageDays: r.ageDays ?? 30 }));
+  const rules: CurateRule[] = c.rules.map((r) => ({
+    id: r.key,
+    scope: r.scope ?? "global",
+    body: r.body,
+    always: r.always ?? false,
+    given: r.given ?? 0,
+    sessions: r.sessions ?? 0,
+    corrected: r.corrected ?? 0,
+    ageDays: r.ageDays ?? 30,
+  }));
   for (let i = 0; i < runs; i++) {
     let got: CurateProposal[] = [];
     try {
-      got = await curate(llm, rules, { max: 5, dropped: (raw) => notes.push(`- run ${i + 1}, "${c.name}": dropped as not holding up — ${JSON.stringify(raw).slice(0, 400)}`) });
+      got = await curate(llm, rules, {
+        max: 5,
+        dropped: (raw) => notes.push(`- run ${i + 1}, "${c.name}": dropped as not holding up — ${JSON.stringify(raw).slice(0, 400)}`),
+      });
     } catch (e) {
       notes.push(`- ERROR in "${c.name}": ${(e as Error).message.slice(0, 120)}`);
     }

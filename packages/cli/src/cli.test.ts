@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Store } from "@zure-garuna/core";
-import { tempDir } from "../../core/src/testing";
+import { tempDir } from "@zure-garuna/core/testing";
 
 const ENTRY = join(import.meta.dir, "index.ts");
 
@@ -16,7 +16,12 @@ function setup() {
 
 async function run(args: string[], env: Record<string, string | undefined>, stdin?: string) {
   const env2 = Object.fromEntries(Object.entries(env).filter(([, v]) => v)) as Record<string, string>;
-  const p = Bun.spawn(["bun", ENTRY, ...args], { env: env2, stdout: "pipe", stderr: "pipe", stdin: stdin ? new TextEncoder().encode(stdin) : "ignore" });
+  const p = Bun.spawn(["bun", ENTRY, ...args], {
+    env: env2,
+    stdout: "pipe",
+    stderr: "pipe",
+    stdin: stdin ? new TextEncoder().encode(stdin) : "ignore",
+  });
   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
   return { out, err, code };
 }
@@ -50,8 +55,14 @@ describe("cli", () => {
   test("unknown commands fail; hooks never do", async () => {
     const { env } = setup();
     expect((await run(["nope"], env)).code).not.toBe(0);
-    const hook = await run(["hook", "claude", "user-prompt-submit"], { ...env, GARUNA_CONFIG: "/nonexistent/dir/x.json", GARUNA_STORE: "/dev/null/x" }, "{not json");
+    const hook = await run(
+      ["hook", "claude", "user-prompt-submit"],
+      { ...env, GARUNA_CONFIG: "/nonexistent/dir/x.json", GARUNA_STORE: "/dev/null/x" },
+      "{not json",
+    );
     expect(hook.code).toBe(0);
-    expect((await run(["hook", "claude", "user-prompt-submit"], { ...env, GARUNA_SKIP: "1" }, JSON.stringify({ prompt: "hi" }))).out).toBe("");
+    expect((await run(["hook", "claude", "user-prompt-submit"], { ...env, GARUNA_SKIP: "1" }, JSON.stringify({ prompt: "hi" }))).out).toBe(
+      "",
+    );
   });
 });

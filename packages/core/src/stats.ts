@@ -56,12 +56,23 @@ export function usageByNote(store: Store, now = Date.now()): Record<string, Note
 }
 
 /** Every time one note was injected, newest first. */
-export function noteHistory(store: Store, id: string, limit = 200): { ts: string; agent: string; via: InjectVia; session?: string; score?: number }[] {
+export function noteHistory(
+  store: Store,
+  id: string,
+  limit = 200,
+): { ts: string; agent: string; via: InjectVia; session?: string; score?: number }[] {
   const out: { ts: string; agent: string; via: InjectVia; session?: string; score?: number }[] = [];
   for (const e of store.events()) {
     if (!isInjection(e)) continue;
     const h = hitsOf(e).find((x) => x.id === id);
-    if (h) out.push({ ts: String(e.ts ?? ""), agent: String(e.agent ?? ""), via: viaOf(e), ...(typeof e.session === "string" ? { session: e.session } : {}), ...(typeof h.score === "number" ? { score: h.score } : {}) });
+    if (h)
+      out.push({
+        ts: String(e.ts ?? ""),
+        agent: String(e.agent ?? ""),
+        via: viaOf(e),
+        ...(typeof e.session === "string" ? { session: e.session } : {}),
+        ...(typeof h.score === "number" ? { score: h.score } : {}),
+      });
   }
   return out.sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0)).slice(0, limit);
 }
@@ -141,10 +152,20 @@ export interface Spread {
 export function spread(values: number[]): Spread {
   const v = [...values].sort((a, b) => a - b);
   const at = (p: number) => {
-    const i = (v.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i);
+    const i = (v.length - 1) * p,
+      lo = Math.floor(i),
+      hi = Math.ceil(i);
     return Math.round(v[lo]! + (v[hi]! - v[lo]!) * (i - lo));
   };
-  return { min: v[0]!, mean: Math.round(v.reduce((a, b) => a + b, 0) / v.length), median: at(0.5), p75: at(0.75), p90: at(0.9), p95: at(0.95), max: v[v.length - 1]! };
+  return {
+    min: v[0]!,
+    mean: Math.round(v.reduce((a, b) => a + b, 0) / v.length),
+    median: at(0.5),
+    p75: at(0.75),
+    p90: at(0.9),
+    p95: at(0.95),
+    max: v[v.length - 1]!,
+  };
 }
 
 export interface LLMTotals {
@@ -178,7 +199,10 @@ export type Prices = Record<string, { input: number; output: number }>;
 export const estimateTokens = (chars: number) => Math.ceil(chars / 4);
 
 /** The extraction prompt a note came from: recorded on the note, or read from the learn run that wrote it. */
-function promptOf(n: { meta: { created: string; source: { agent: string; session?: string; prompt?: unknown } } }, learned: StoreEvent[]): string {
+function promptOf(
+  n: { meta: { created: string; source: { agent: string; session?: string; prompt?: unknown } } },
+  learned: StoreEvent[],
+): string {
   if (typeof n.meta.source.prompt === "string") return n.meta.source.prompt;
   if (!n.meta.source.session) return "–";
   const run = learned.find((e) => e.session === n.meta.source.session && String(e.ts) >= n.meta.created);
@@ -191,7 +215,11 @@ const DAY = 86_400_000;
 export function computeStats(store: Store, days = 30, now = Date.now(), prices: Prices = {}): Stats {
   const events = store.events(now - days * DAY);
   const notes = store.list().notes;
-  const body = (id: string) => notes.find((n) => n.meta.id === id)?.body.replace(/\s+/g, " ").slice(0, 100) ?? "(deleted)";
+  const body = (id: string) =>
+    notes
+      .find((n) => n.meta.id === id)
+      ?.body.replace(/\s+/g, " ")
+      .slice(0, 100) ?? "(deleted)";
   const of = (t: string) => events.filter((e) => e.type === t);
 
   const all = events.filter(isInjection);
@@ -229,7 +257,8 @@ export function computeStats(store: Store, days = 30, now = Date.now(), prices: 
   const review = new Map<string, { prompt: string; kept: number; rejected: number; waiting: number }>();
   const rejectedWhy: Record<string, number> = {};
   for (const n of notes) {
-    if (n.meta.status === "rejected" && n.meta.rejected_reason) rejectedWhy[n.meta.rejected_reason] = (rejectedWhy[n.meta.rejected_reason] ?? 0) + 1;
+    if (n.meta.status === "rejected" && n.meta.rejected_reason)
+      rejectedWhy[n.meta.rejected_reason] = (rejectedWhy[n.meta.rejected_reason] ?? 0) + 1;
     if (["manual", "dashboard", "tidy"].includes(n.meta.source.agent)) continue;
     const prompt = promptOf(n, learned);
     const row = review.get(prompt) ?? { prompt, kept: 0, rejected: 0, waiting: 0 };
@@ -245,14 +274,23 @@ export function computeStats(store: Store, days = 30, now = Date.now(), prices: 
   const totals = () => ({ calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: null as number | null });
   const byModel = new Map<string, ReturnType<typeof totals>>();
   const byPurpose = new Map<string, ReturnType<typeof totals>>();
-  let llmCost = 0, llmUnpriced = 0;
+  let llmCost = 0,
+    llmUnpriced = 0;
   for (const e of of("llm")) {
     const n = (k: string) => (typeof e[k] === "number" ? (e[k] as number) : 0);
     const price = prices[String(e.model)];
-    const cost = typeof e.cost === "number" ? e.cost : price ? ((n("input") + n("cacheRead") + n("cacheWrite")) * price.input + n("output") * price.output) / 1e6 : null;
+    const cost =
+      typeof e.cost === "number"
+        ? e.cost
+        : price
+          ? ((n("input") + n("cacheRead") + n("cacheWrite")) * price.input + n("output") * price.output) / 1e6
+          : null;
     if (cost === null) llmUnpriced++;
     else llmCost += cost;
-    for (const [map, key] of [[byModel, String(e.model ?? "unknown")], [byPurpose, String(e.purpose ?? "other")]] as const) {
+    for (const [map, key] of [
+      [byModel, String(e.model ?? "unknown")],
+      [byPurpose, String(e.purpose ?? "other")],
+    ] as const) {
       const t = map.get(key) ?? totals();
       t.calls++;
       t.input += n("input");
@@ -268,21 +306,34 @@ export function computeStats(store: Store, days = 30, now = Date.now(), prices: 
   // What each session was given. Events from before sizes were logged are sized from the notes
   // as they are now (each line is "- [scope] rule", inside the block's tags).
   const sizes = new Map(notes.map((n) => [n.meta.id, n.body.replace(/\s+/g, " ").length + n.meta.scope.split(":")[0]!.length + 6]));
-  const charsOf = (e: StoreEvent) => (typeof e.chars === "number" ? e.chars : hitsOf(e).length ? 32 + hitsOf(e).reduce((a, h) => a + (sizes.get(h.id) ?? 150), 0) : 0);
+  const charsOf = (e: StoreEvent) =>
+    typeof e.chars === "number" ? e.chars : hitsOf(e).length ? 32 + hitsOf(e).reduce((a, h) => a + (sizes.get(h.id) ?? 150), 0) : 0;
   // Per note: its words plus the "-" and "[scope]" of its line; the block's two tags count as two more.
   const wordSizes = new Map(notes.map((n) => [n.meta.id, countWords(n.body) + 2]));
-  const wordsOf = (e: StoreEvent) => (typeof e.words === "number" ? e.words : hitsOf(e).length ? 2 + hitsOf(e).reduce((a, h) => a + (wordSizes.get(h.id) ?? 25), 0) : 0);
+  const wordsOf = (e: StoreEvent) =>
+    typeof e.words === "number" ? e.words : hitsOf(e).length ? 2 + hitsOf(e).reduce((a, h) => a + (wordSizes.get(h.id) ?? 25), 0) : 0;
   const perSession = new Map<string, SessionUsage>();
-  let injectedTokens = 0, injectedChars = 0, injectedWords = 0;
+  let injectedTokens = 0,
+    injectedChars = 0,
+    injectedWords = 0;
   for (const e of all) {
-    const chars = charsOf(e), words = wordsOf(e);
+    const chars = charsOf(e),
+      words = wordsOf(e);
     const tokens = estimateTokens(chars);
     injectedTokens += tokens;
     injectedChars += chars;
     injectedWords += words;
     if (!tokens || typeof e.session !== "string") continue;
     const key = `${e.agent}:${e.session}`;
-    const s = perSession.get(key) ?? { session: e.session, agent: String(e.agent), notes: 0, chars: 0, words: 0, tokens: 0, last: String(e.ts) };
+    const s = perSession.get(key) ?? {
+      session: e.session,
+      agent: String(e.agent),
+      notes: 0,
+      chars: 0,
+      words: 0,
+      tokens: 0,
+      last: String(e.ts),
+    };
     s.notes += hitsOf(e).length;
     s.chars += chars;
     s.words += words;
@@ -306,7 +357,12 @@ export function computeStats(store: Store, days = 30, now = Date.now(), prices: 
     sessions: [...perSession.values()].sort((a, b) => (a.last < b.last ? 1 : -1)).slice(0, 100),
     sessionCount: perSession.size,
     perSession: perSession.size
-      ? { chars: spread([...perSession.values()].map((s) => s.chars)), words: spread([...perSession.values()].map((s) => s.words)), tokens: spread([...perSession.values()].map((s) => s.tokens)), notes: spread([...perSession.values()].map((s) => s.notes)) }
+      ? {
+          chars: spread([...perSession.values()].map((s) => s.chars)),
+          words: spread([...perSession.values()].map((s) => s.words)),
+          tokens: spread([...perSession.values()].map((s) => s.tokens)),
+          notes: spread([...perSession.values()].map((s) => s.notes)),
+        }
       : null,
     review: [...review.values()].sort((a, b) => a.prompt.localeCompare(b.prompt, undefined, { numeric: true })),
     rejectedWhy,
@@ -319,9 +375,18 @@ export function computeStats(store: Store, days = 30, now = Date.now(), prices: 
     daily: [...daily.values()],
     perNote: usageByNote(store, now),
     byAgent,
-    topNotes: [...counts].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, count]) => ({ id, count, body: body(id) })),
+    topNotes: [...counts]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([id, count]) => ({ id, count, body: body(id) })),
     neverInjected: notes
-      .filter((n) => n.meta.status === "active" && !n.meta.tags.includes("always") && !counts.has(n.meta.id) && now - Date.parse(n.meta.created) > 7 * DAY)
+      .filter(
+        (n) =>
+          n.meta.status === "active" &&
+          !n.meta.tags.includes("always") &&
+          !counts.has(n.meta.id) &&
+          now - Date.parse(n.meta.created) > 7 * DAY,
+      )
       .map((n) => ({ id: n.meta.id, body: body(n.meta.id), created: n.meta.created.slice(0, 10) })),
     learnRuns: of("learned").length,
     learnErrors: of("learn-error").length,
@@ -345,6 +410,7 @@ export function takeLearnedNotice(store: Store): string {
   const key = "notice-mark";
   const mark = store.getState<{ created: string }>(key)?.created;
   const notes = store.list().notes;
+  // biome-ignore lint/complexity/useMathMinMax: dates as text, Math.max would give NaN
   const newest = notes.reduce((m, n) => (n.meta.created > m ? n.meta.created : m), "1970-01-01T00:00:00.000Z");
   store.setState(key, { created: newest });
   if (mark === undefined) return ""; // first run: existing notes are not news

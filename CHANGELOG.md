@@ -3,6 +3,36 @@
 All notable changes to Zure Garuna. Versions follow [SemVer](https://semver.org);
 entries come from the Conventional Commits since the previous tag.
 
+## Unreleased
+
+### Security
+
+- The dashboard page no longer contains the server's token. Any local process
+  that could reach the port could read it and write rules. `garuna ui` now
+  opens the page with a link that works once; a bookmark keeps working in a
+  browser that has signed in.
+- `/api/health` no longer says where the store is.
+- The store and the config file are closed to other users of the machine. An
+  existing store is closed the next time it is opened. Errors are no longer
+  logged to `/tmp` when the config can't be read.
+- The dashboard only runs its own script (a content security policy with a
+  nonce), and the local API refuses a body that doesn't fit, naming the field.
+- A learned rule is written without review only if the words it quotes are
+  really yours. Text the agent read somewhere can't become a rule by itself.
+- The npm package no longer installs OpenCode's plugin SDK, nor the packages
+  with known vulnerabilities that came with it.
+
+### Fixes
+
+- The inbox says why a lesson waits for review when its words were not found in
+  the session.
+- Several sessions at once no longer read each other's half-written state files,
+  learn twice from the same session, or run upkeep at the same time.
+- What you dismiss while upkeep is running stays dismissed.
+- A suggestion to retire a rule can be dismissed.
+- A transcript line that is JSON but not a message no longer stops learning
+  from that session.
+
 ## 0.2.0 (2026-12-28)
 
 Memory that is used at the moment it applies, learns during a session, and is

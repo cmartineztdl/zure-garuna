@@ -1,6 +1,7 @@
-import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { isExpired, type Kind, type Note, type NoteMeta, NoteParseError, parseNote, serializeNote, type Status } from "./note";
+import { ownerOnly, writeOnce, writeWhole } from "./files";
+import { isExpired, type Kind, type Note, type NoteMeta, NoteParseError, parseNote, type Status, serializeNote } from "./note";
 import { ulid } from "./ulid";
 
 export interface StoredNote extends Note {
@@ -39,7 +40,8 @@ export class Store {
   constructor(readonly root: string) {
     this.notesDir = join(root, "notes");
     this.eventsPath = join(root, "events.jsonl");
-    mkdirSync(this.notesDir, { recursive: true });
+    mkdirSync(this.notesDir, { recursive: true, mode: 0o700 });
+    ownerOnly(root); // stores created before 0.3 were readable by every user of the machine
   }
 
   pathFor(id: string): string {
@@ -118,7 +120,7 @@ export class Store {
   }
 
   /** Applies a change and bumps `updated`; unknown frontmatter keys survive. */
-  update(id: string, change: (n: Note) => Note | void): StoredNote {
+  update(id: string, change: (n: Note) => Note | undefined): StoredNote {
     const cur = this.get(id);
     if (!cur) throw new Error(`note not found: ${id}`);
     const draft: Note = { meta: structuredClone(cur.meta), body: cur.body };
@@ -166,8 +168,30 @@ export class Store {
   }
 
   setState(key: string, value: unknown): void {
-    mkdirSync(join(this.root, "state"), { recursive: true });
-    writeFileSync(join(this.root, "state", `${safeKey(key)}.json`), JSON.stringify(value));
+    writeWhole(this.statePath(key), JSON.stringify(value));
+  }
+
+  private statePath(key: string): string {
+    const dir = join(this.root, "state");
+    mkdirSync(dir, { recursive: true });
+    return join(dir, `${safeKey(key)}.json`);
+  }
+
+  /**
+   * Takes a piece of work that only one process should do at a time; `deleteState` gives it back.
+   * false: another process has it. After `maxAgeMs` its owner is taken for dead.
+   */
+  claim(key: string, maxAgeMs: number): boolean {
+    const path = this.statePath(key);
+    const mine = JSON.stringify({ at: Date.now() });
+    if (writeOnce(path, mine)) return true;
+    try {
+      if (Date.now() - statSync(path).mtimeMs < maxAgeMs) return false;
+    } catch {
+      // Given back in between: try once more.
+    }
+    rmSync(path, { force: true });
+    return writeOnce(path, mine);
   }
 
   /** State entries whose key starts with `prefix`, newest write last. */
@@ -219,7 +243,9 @@ export class Store {
             if (!line) continue;
             try {
               this.evCache.events.push(JSON.parse(line) as StoreEvent);
-            } catch {}
+            } catch {
+              // Not an event: skipped.
+            }
           }
           this.evCache.offset += end + 1;
         }
@@ -231,14 +257,12 @@ export class Store {
   }
 
   log(event: StoreEvent): void {
-    appendFileSync(this.eventsPath, JSON.stringify({ ts: new Date().toISOString(), ...event }) + "\n");
+    appendFileSync(this.eventsPath, JSON.stringify({ ts: new Date().toISOString(), ...event }) + "\n", { mode: 0o600 });
   }
 
   private write(note: Note): StoredNote {
     const path = this.pathFor(note.meta.id);
-    const tmp = `${path}.${process.pid}.tmp`;
-    writeFileSync(tmp, serializeNote(note));
-    renameSync(tmp, path); // atomic on the same filesystem
+    writeWhole(path, serializeNote(note));
     return this.readPath(path);
   }
 

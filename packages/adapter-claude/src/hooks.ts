@@ -1,6 +1,19 @@
-import { appendFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
-import { callServer, type Config, ensureServer as ensureRunning, Garuna, isDenied, loadConfig, selfCommand, spawnDetached, staleSessions, Store, takeLearnedNotice, type TrackedSession, trackSession } from "@zure-garuna/core";
+import {
+  type Config,
+  callServer,
+  ensureServer as ensureRunning,
+  Garuna,
+  isDenied,
+  loadConfig,
+  logError,
+  Store,
+  selfCommand,
+  spawnDetached,
+  staleSessions,
+  type TrackedSession,
+  takeLearnedNotice,
+  trackSession,
+} from "@zure-garuna/core";
 
 /** Subset of Claude Code's hook stdin we rely on. Extra fields are ignored. */
 export interface HookInput {
@@ -26,11 +39,16 @@ type Spawn = (argv: string[]) => void;
 
 function learnArgv(s: { session: string; transcript: string; cwd: string }, delayMs?: number, keep = false): string[] {
   return [
-    ...selfCommand(), "learn",
-    "--agent", AGENT,
-    "--transcript", s.transcript,
-    "--session", s.session,
-    "--cwd", s.cwd,
+    ...selfCommand(),
+    "learn",
+    "--agent",
+    AGENT,
+    "--transcript",
+    s.transcript,
+    "--session",
+    s.session,
+    "--cwd",
+    s.cwd,
     ...(delayMs ? ["--delay", String(delayMs)] : []),
     // The session goes on: keep it recorded so its end (or an unclean exit) is still learned from.
     ...(keep ? ["--keep"] : []),
@@ -52,14 +70,6 @@ export function actionOutput(res: { block: string; hold: boolean; notice: string
       ? { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: res.notice }
       : { hookEventName: "PreToolUse", additionalContext: res.block },
   });
-}
-
-function logError(cfg: Config | null, err: unknown): void {
-  try {
-    const dir = join(cfg?.storePath ?? "/tmp", "logs");
-    mkdirSync(dir, { recursive: true });
-    appendFileSync(join(dir, "garuna.log"), `${new Date().toISOString()} claude-hook ${(err as Error)?.stack ?? err}\n`);
-  } catch {}
 }
 
 async function ensureServer(cfg: Config, spawn: Spawn): Promise<void> {
@@ -144,13 +154,15 @@ export async function handleHook(
       case "stop":
       case "pre-compact": {
         const mid = cfg.learn.midSession;
-        if (!cfg.learn.enabled || !mid.enabled || !input.transcript_path || !input.session_id || isDenied(cwd, cfg.privacy.denylist)) return "";
+        if (!cfg.learn.enabled || !mid.enabled || !input.transcript_path || !input.session_id || isDenied(cwd, cfg.privacy.denylist))
+          return "";
         const store = deps.garuna?.().store ?? new Store(cfg.storePath);
         const key = `mid-${AGENT}-${input.session_id}`;
         const now = Date.now();
         if (event === "stop") {
           // Counted from the last mid-session run, or from when the session was first seen.
-          const since = store.getState<{ at: number }>(key)?.at ?? store.getState<TrackedSession>(`pending-${AGENT}-${input.session_id}`)?.seen ?? now;
+          const since =
+            store.getState<{ at: number }>(key)?.at ?? store.getState<TrackedSession>(`pending-${AGENT}-${input.session_id}`)?.seen ?? now;
           if (!store.getState(key) && !store.getState(`pending-${AGENT}-${input.session_id}`)) store.setState(key, { at: now });
           if (now - since < mid.everyMinutes * 60_000) return "";
         }
@@ -167,7 +179,7 @@ export async function handleHook(
       }
     }
   } catch (err) {
-    logError(cfg, err);
+    logError(cfg, "claude-hook", err);
     return "";
   }
 }

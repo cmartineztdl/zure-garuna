@@ -4,6 +4,15 @@
   "license": "MIT",
   "type": "module",
   "main": "src/server.ts",
-  "dependencies": { "@zure-garuna/core": "workspace:*" },
-  "scripts": { "test": "bun test", "typecheck": "tsc --noEmit" }
+  "dependencies": {
+    "@zure-garuna/core": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4"
+  }
 }

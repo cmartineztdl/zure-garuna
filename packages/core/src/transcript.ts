@@ -34,9 +34,16 @@ export function toolSummary(name: string, input: unknown): string | null {
 
 const REJECTED = "The user doesn't want to proceed with this tool use";
 
+/** The text of a message's content: a string, or a list of parts of which only some are text. */
+function contentText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content.map((p: { text?: unknown } | null) => (typeof p?.text === "string" ? p.text : "")).join("\n");
+}
+
 /** A tool result that records the user refusing a tool call, with their feedback when given. */
 export function rejectionNote(content: unknown): string | null {
-  const text = typeof content === "string" ? content : Array.isArray(content) ? content.map((p: any) => (typeof p?.text === "string" ? p.text : "")).join("\n") : "";
+  const text = contentText(content);
   if (!text.startsWith(REJECTED)) return null;
   const said = /the user said:\s*([\s\S]*)$/i.exec(text)?.[1]?.trim();
   return said ? `[user rejected the tool call: ${said}]` : "[user rejected the tool call]";
@@ -44,16 +51,36 @@ export function rejectionNote(content: unknown): string | null {
 
 /** One line for an action that ended in an error: what failed is what a discovery is made of. */
 export function failureNote(content: unknown): string | null {
-  const text = typeof content === "string" ? content : Array.isArray(content) ? content.map((p: any) => (typeof p?.text === "string" ? p.text : "")).join("\n") : "";
+  const text = contentText(content);
   // The most telling line is usually the first one that names an error, else the last one.
-  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
   // A bare exit status says nothing about what went wrong.
   if (!lines.length || (lines.length === 1 && /^exit code \d+$/i.test(lines[0]!))) return null;
-  const line = lines.find((l) => /error|fail|denied|not found|cannot|refus|invalid|unauthori[sz]ed|forbidden|timed? ?out/i.test(l)) ?? lines.at(-1)!;
+  const line =
+    lines.find((l) => /error|fail|denied|not found|cannot|refus|invalid|unauthori[sz]ed|forbidden|timed? ?out/i.test(l)) ?? lines.at(-1)!;
   return `[failed: ${oneLine(line, 200)}]`;
 }
 
 const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/;
+
+interface TranscriptPart {
+  type?: string;
+  text?: unknown;
+  name?: unknown;
+  input?: unknown;
+  is_error?: unknown;
+  content?: unknown;
+}
+
+/** What is read of a transcript line, all of it optional: see parseClaudeTranscript. */
+interface TranscriptLine {
+  type?: string;
+  isSidechain?: boolean;
+  message?: { role?: string; content?: string | (TranscriptPart | null)[] };
+}
 
 /**
  * Claude Code transcript JSONL → turns. The format is internal and changes between
@@ -63,13 +90,13 @@ export function parseClaudeTranscript(jsonl: string): Turn[] {
   const turns: Turn[] = [];
   for (const line of jsonl.split("\n")) {
     if (!line.trim()) continue;
-    let o: any;
+    let o: TranscriptLine | null;
     try {
       o = JSON.parse(line);
     } catch {
       continue;
     }
-    if ((o.type !== "user" && o.type !== "assistant") || o.isSidechain) continue;
+    if (!o || (o.type !== "user" && o.type !== "assistant") || o.isSidechain) continue;
     const msg = o.message;
     if (!msg || (msg.role !== "user" && msg.role !== "assistant")) continue;
     const parts: string[] = [];

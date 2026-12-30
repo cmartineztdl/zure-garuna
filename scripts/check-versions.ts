@@ -9,7 +9,12 @@ versions[".claude-plugin/marketplace.json"] = read(".claude-plugin/marketplace.j
 versions["packages/adapter-claude/.claude-plugin/plugin.json"] = read("packages/adapter-claude/.claude-plugin/plugin.json").version;
 const unique = new Set(Object.values(versions));
 if (unique.size !== 1) {
-  console.error("version drift:\n" + Object.entries(versions).map(([f, v]) => `  ${v}  ${f}`).join("\n"));
+  console.error(
+    "version drift:\n" +
+      Object.entries(versions)
+        .map(([f, v]) => `  ${v}  ${f}`)
+        .join("\n"),
+  );
   process.exit(1);
 }
 console.log(`all versions ${[...unique][0]}`);

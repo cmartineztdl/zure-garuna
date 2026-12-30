@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import pkg from "../package.json" with { type: "json" };
 import type { Config } from "./config";
+import { writeOnce } from "./files";
 
 /** The version of this code (every package shares one). */
 export const VERSION: string = pkg.version;
@@ -13,12 +14,11 @@ export function tokenPath(cfg: Config): string {
 }
 
 export function ensureToken(cfg: Config): string {
-  const p = tokenPath(cfg);
-  if (existsSync(p)) return readFileSync(p, "utf8").trim();
+  const saved = readToken(cfg);
+  if (saved !== null) return saved;
   const token = Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
-  writeFileSync(p, token, { mode: 0o600 });
-  chmodSync(p, 0o600);
-  return token;
+  // Two processes may start at once: both must end up with the token of the first.
+  return writeOnce(tokenPath(cfg), token) ? token : readFileSync(tokenPath(cfg), "utf8").trim();
 }
 
 export function readToken(cfg: Config): string | null {
@@ -49,6 +49,15 @@ export async function callServer<T>(cfg: Config, path: string, body: unknown, ti
   } catch {
     return null;
   }
+}
+
+/**
+ * The address that opens the dashboard signed in: a one-time code goes after the `#`, so it is
+ * never sent as part of a request. The plain address when the server can't give one (0.2.0 and older).
+ */
+export async function dashboardUrl(cfg: Config): Promise<string> {
+  const res = await callServer<{ code: string }>(cfg, "/api/login-code", {}, 2000);
+  return `${serverUrl(cfg)}/${res?.code ? `#login=${res.code}` : ""}`;
 }
 
 export async function serverAlive(cfg: Config, timeoutMs = 300): Promise<boolean> {
