@@ -4,7 +4,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 
-const FLOOR = { lines: 85, functions: 90 };
+const FLOOR = { lines: 88, functions: 90 };
 
 const root = join(import.meta.dir, "..");
 const dir = join(root, "coverage");
