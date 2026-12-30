@@ -26,6 +26,9 @@ entries come from the Conventional Commits since the previous tag.
 
 - The inbox says why a lesson waits for review when its words were not found in
   the session.
+- Several sessions at once no longer read each other's half-written state files,
+  learn twice from the same session, or run upkeep at the same time.
+- What you dismiss while upkeep is running stays dismissed.
 - A suggestion to retire a rule can be dismissed.
 - A transcript line that is JSON but not a message no longer stops learning
   from that session.

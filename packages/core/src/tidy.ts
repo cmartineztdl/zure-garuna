@@ -388,7 +388,9 @@ export async function tidy(
   }
 
   if (!opts.dryRun) {
-    store.setState(SUGGESTIONS_KEY, { at: now, items: kept });
+    // The model takes its time: what the user dismissed meanwhile stays dismissed.
+    const gone = new Set(store.getState<string[]>(DISMISSED_KEY) ?? []);
+    store.setState(SUGGESTIONS_KEY, { at: now, items: kept.filter((s) => !gone.has(`${s.kind}:${s.id}`)) });
     store.setState("tidy-mark", { at: now });
     store.log({
       type: "tidy",

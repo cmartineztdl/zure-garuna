@@ -10,9 +10,7 @@ export async function learn({ cwd, o }: Call): Promise<void> {
   if (o.delay) await Bun.sleep(Number(o.delay));
   const g = Garuna.open();
   const lockKey = `lock-${o.agent}-${o.session}`;
-  const lock = g.store.getState<{ at: number }>(lockKey);
-  if (lock && Date.now() - lock.at < 10 * 60_000) return out("skipped: already learning from this session");
-  g.store.setState(lockKey, { at: Date.now() });
+  if (!g.store.claim(lockKey, 10 * 60_000)) return out("skipped: already learning from this session");
   try {
     let turns: Turn[];
     if (o.transcript) turns = readClaudeTranscript(o.transcript);
@@ -32,8 +30,11 @@ export async function learn({ cwd, o }: Call): Promise<void> {
             : `duplicate ${outcome.of}  ${lesson.text}`,
       );
     // Upkeep rides along with learning, at most once a day; its failure is not a learn failure.
-    if (g.config.tidy.auto && tidyDue(g.store))
-      await g.tidy().catch((e) => g.store.log({ type: "tidy-error", error: (e as Error).message }));
+    if (g.config.tidy.auto && tidyDue(g.store) && g.store.claim("lock-tidy", 30 * 60_000))
+      await g
+        .tidy()
+        .catch((e) => g.store.log({ type: "tidy-error", error: (e as Error).message }))
+        .finally(() => g.store.deleteState("lock-tidy"));
   } catch (e) {
     g.store.log({ type: "learn-error", agent: o.agent, session: o.session, error: (e as Error).message });
     failSession(g.store, o.agent!, o.session!);
