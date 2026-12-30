@@ -51,6 +51,15 @@ export async function callServer<T>(cfg: Config, path: string, body: unknown, ti
   }
 }
 
+/**
+ * The address that opens the dashboard signed in: a one-time code goes after the `#`, so it is
+ * never sent as part of a request. The plain address when the server can't give one (0.2.0 and older).
+ */
+export async function dashboardUrl(cfg: Config): Promise<string> {
+  const res = await callServer<{ code: string }>(cfg, "/api/login-code", {}, 2000);
+  return `${serverUrl(cfg)}/${res?.code ? `#login=${res.code}` : ""}`;
+}
+
 export async function serverAlive(cfg: Config, timeoutMs = 300): Promise<boolean> {
   try {
     const res = await fetch(`${serverUrl(cfg)}/api/health`, { signal: AbortSignal.timeout(timeoutMs) });

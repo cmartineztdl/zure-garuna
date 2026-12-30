@@ -1,10 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setSystemTime, test } from "bun:test";
 import { ConfigSchema, Garuna, VERSION } from "@zure-garuna/core";
 import { FakeEmbedder, tempDir } from "../../core/src/testing";
 import { createHandler } from "./server";
 
 const PORT = 47999;
-const TOKEN = "t0k";
+const TOKEN = "t0k-only-for-tests";
 
 function setup() {
   const config = ConfigSchema.parse({ storePath: tempDir(), retrieval: { minScore: 0.2, smallPoolMinScore: 0.2, calMin: 1 } });
@@ -35,9 +35,39 @@ describe("server security", () => {
     expect((await call("/api/notes", { token: null })).status).toBe(401);
     expect((await call("/api/notes", { token: "wrong" })).status).toBe(401);
     expect((await call("/api/health", { token: null })).status).toBe(200);
-    const page = await call("/", { token: null });
-    expect(page.status).toBe(200);
-    expect(await page.text()).toContain(`const TOKEN = "${TOKEN}"`);
+    expect((await call("/", { token: null })).status).toBe(200);
+  });
+
+  test("nothing served without the token gives it away, nor where the store is", async () => {
+    const { g, call } = setup();
+    for (const path of ["/", "/inbox", "/icon.svg", "/api/health", "/api/notes"]) {
+      const text = await (await call(path, { token: null })).text();
+      expect(text).not.toContain(TOKEN);
+      expect(text).not.toContain(g.config.storePath);
+    }
+  });
+
+  test("a login code is only given to who has the token, and works once", async () => {
+    const { call } = setup();
+    const login = (code: unknown, host?: string) => call("/api/login", { method: "POST", token: null, host, body: JSON.stringify({ code }) });
+    expect((await call("/api/login-code", { method: "POST", token: null })).status).toBe(401);
+    const { code } = await (await call("/api/login-code", { method: "POST" })).json();
+    expect((await login(code, "evil.example")).status).toBe(403);
+    expect((await login("wrong")).status).toBe(401);
+    expect((await login(undefined)).status).toBe(401);
+    expect(await (await login(code)).json()).toEqual({ token: TOKEN });
+    expect((await login(code)).status).toBe(401);
+  });
+
+  test("a login code expires", async () => {
+    const { call } = setup();
+    const { code } = await (await call("/api/login-code", { method: "POST" })).json();
+    setSystemTime(Date.now() + 61_000);
+    try {
+      expect((await call("/api/login", { method: "POST", token: null, body: JSON.stringify({ code }) })).status).toBe(401);
+    } finally {
+      setSystemTime();
+    }
   });
 
   test("every page of the dashboard is served at its own path, so a reload stays there", async () => {

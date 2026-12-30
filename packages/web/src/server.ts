@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { computeStats, dismissSuggestion, ensureToken, Garuna, releaseModels, VERSION, noteHistory, readSuggestions, REJECT_REASON_TEXT, type Status, STATUSES, type StoredNote } from "@zure-garuna/core";
 
@@ -34,16 +35,45 @@ function readEvents(path: string, limit: number): unknown[] {
     });
 }
 
+const LOGIN_TTL_MS = 60_000;
+
+/** One-time codes that let a browser opened by `garuna ui` get the token: each works once, for a minute. */
+function loginCodes() {
+  const live = new Map<string, number>();
+  const prune = () => {
+    for (const [code, until] of live) if (until <= Date.now()) live.delete(code);
+  };
+  return {
+    issue(): string {
+      prune();
+      const code = Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
+      live.set(code, Date.now() + LOGIN_TTL_MS);
+      return code;
+    },
+    redeem(code: unknown): boolean {
+      prune();
+      return typeof code === "string" && live.delete(code);
+    },
+  };
+}
+
+function sameToken(given: string | null, token: string): boolean {
+  const a = Buffer.from(given ?? "");
+  const b = Buffer.from(token);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 /** Builds the request handler (exported for tests). */
 export function createHandler(g: Garuna, token: string, port: number, onShutdown?: () => void) {
   const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
-  const html = () => readFileSync(HTML_PATH, "utf8").replace("__GARUNA_TOKEN__", token);
+  const html = () => readFileSync(HTML_PATH, "utf8");
+  const codes = loginCodes();
 
   return async (req: Request): Promise<Response> => {
     const url = new URL(req.url);
     // DNS-rebinding guard: only answer to our own loopback host names.
     if (!allowedHosts.has(req.headers.get("host") ?? "")) return err(403, "bad host");
-    if (url.pathname === "/api/health") return json({ ok: true, store: g.config.storePath, version: VERSION });
+    if (url.pathname === "/api/health") return json({ ok: true, version: VERSION });
     if (PAGES.test(url.pathname) && req.method === "GET")
       return new Response(html(), {
         headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self' 'unsafe-inline'; connect-src 'self'", "x-frame-options": "DENY" },
@@ -51,7 +81,14 @@ export function createHandler(g: Garuna, token: string, port: number, onShutdown
     if (url.pathname === "/icon.svg" && req.method === "GET")
       return new Response(readFileSync(ICON_PATH), { headers: { "content-type": "image/svg+xml", "cache-control": "max-age=3600" } });
     if (!url.pathname.startsWith("/api/")) return err(404, "not found");
-    if (req.headers.get("x-garuna-token") !== token) return err(401, "missing or bad token");
+    // The page itself holds no secret (anyone who reaches the port can read it): it trades the
+    // one-time code in the link `garuna ui` opens for the token.
+    if (url.pathname === "/api/login" && req.method === "POST") {
+      const { code } = ((await req.json().catch(() => null)) ?? {}) as { code?: unknown };
+      return codes.redeem(code) ? json({ token }) : err(401, "this link was already used or has expired: run `garuna ui` again");
+    }
+    if (!sameToken(req.headers.get("x-garuna-token"), token)) return err(401, "missing or bad token");
+    if (url.pathname === "/api/login-code" && req.method === "POST") return json({ code: codes.issue() });
 
     try {
       const body = req.method === "GET" ? {} : ((await req.json().catch(() => ({}))) as Record<string, any>);
@@ -194,7 +231,7 @@ export async function serve(opts: ServeOptions = {}): Promise<{ url: string; sto
   // Warm the embedding model so the first hook call is fast.
   g.embedder.embed(["warmup"], "query").catch(() => {});
   const url = `http://127.0.0.1:${port}/`;
-  if (!opts.quiet) console.log(`garuna dashboard → ${url}`);
+  if (!opts.quiet) console.log(`garuna server → ${url} (open the dashboard with: garuna ui)`);
   return {
     url,
     stop: () => {

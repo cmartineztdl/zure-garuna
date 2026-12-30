@@ -3,6 +3,16 @@
 All notable changes to Zure Garuna. Versions follow [SemVer](https://semver.org);
 entries come from the Conventional Commits since the previous tag.
 
+## Unreleased
+
+### Security
+
+- The dashboard page no longer contains the server's token. Any local process
+  that could reach the port could read it and write rules. `garuna ui` now
+  opens the page with a link that works once; a bookmark keeps working in a
+  browser that has signed in.
+- `/api/health` no longer says where the store is.
+
 ## 0.2.0 (2026-12-28)
 
 Memory that is used at the moment it applies, learns during a session, and is

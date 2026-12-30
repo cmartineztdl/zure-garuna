@@ -335,7 +335,18 @@
     <div id="list"></div>
   </main>
 <script>
-const TOKEN = "__GARUNA_TOKEN__";
+// Kept in localStorage, not a cookie: storage is separate per port, cookies are sent to every local server.
+let TOKEN = localStorage.getItem("garuna.token") || "";
+/** `garuna ui` opens the page with a one-time code after the #, traded here for the token. */
+async function login() {
+  const code = new URLSearchParams(location.hash.slice(1)).get("login");
+  if (!code) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  const res = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) });
+  const data = await res.json();
+  if (res.ok) localStorage.setItem("garuna.token", TOKEN = data.token);
+  else if (!TOKEN) throw new Error(data.error);
+}
 // "Retired" is everything that is no longer used, whatever the reason (replaced, rejected, put away).
 const TABS = [["active", "Memory"], ["inbox", "Inbox"], ["usage", "Usage"], ["retired", "Retired"], ["activity", "Activity"]];
 const RETIRED = ["superseded", "rejected", "archived"];
@@ -359,6 +370,7 @@ async function working(ev, fn) {
 async function api(path, opts = {}) {
   const res = await fetch(path, { ...opts, headers: { "content-type": "application/json", "x-garuna-token": TOKEN } });
   const data = await res.json();
+  if (res.status === 401) throw new Error("This browser is not signed in. Run `garuna ui` in a terminal to open the dashboard.");
   if (!res.ok) throw new Error(data.error || res.statusText);
   return data;
 }
@@ -1326,7 +1338,9 @@ document.getElementById("addForm").addEventListener("submit", async (ev) => {
 });
 addEventListener("popstate", () => { const days = state.days; applyRoute(); if (state.days !== days) refresh(); else if (state.stats) draw(); });
 applyRoute();
-refresh();
+login().then(refresh, showError);
+// The link pasted into a tab that already shows the dashboard changes the hash without a reload.
+addEventListener("hashchange", () => login().then(refresh, showError));
 setInterval(() => { if (!document.hidden && !state.busy && !document.querySelector(".editor, .when[open], .hold, .choose textarea") && !document.activeElement?.matches("textarea, input, select")) refresh(); }, 10000);
 </script>
 </body>

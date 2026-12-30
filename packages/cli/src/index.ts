@@ -30,6 +30,8 @@ import {
   writeDefaultConfig,
   contentStems,
   releaseModels,
+  dashboardUrl,
+  serverUrl,
 } from "@zure-garuna/core";
 
 import { claudeStatus, installClaude, installOpencode, legacyOpencodePluginPath, opencodePluginPath, uninstallClaude, uninstallOpencode } from "./agents";
@@ -561,10 +563,13 @@ async function main(argv: string[]): Promise<void> {
         fail(`a garuna server from version ${running || "0.1.0"} is running on port ${at.server.port} and can't be asked to stop. Stop it once by hand:\n  kill $(lsof -t -iTCP:${at.server.port} -sTCP:LISTEN)`);
       }
       const s = await serve({ port: o.port ? Number(o.port) : undefined, quiet: o.quiet });
-      const url = s?.url ?? `http://127.0.0.1:${o.port ?? cfg.server.port}/`;
-      if (!s && !(await serverAlive({ ...cfg, server: { port: o.port ? Number(o.port) : cfg.server.port } }))) fail("port in use by something else");
-      if (!s && !o.quiet) out(`garuna server already running → ${url}`);
-      if (cmd === "ui" && !o["no-open"]) spawnSync(process.platform === "darwin" ? "open" : "xdg-open", [url]);
+      if (!s && !(await serverAlive(at))) fail("port in use by something else");
+      if (!s && !o.quiet) out(`garuna server already running → ${serverUrl(at)}/`);
+      if (cmd === "ui") {
+        const url = await dashboardUrl(at);
+        if (o["no-open"]) out(`open within a minute (works once) → ${url}`);
+        else spawnSync(process.platform === "darwin" ? "open" : "xdg-open", [url]);
+      }
       if (!s) return;
       await new Promise(() => {}); // run until killed
       return;
