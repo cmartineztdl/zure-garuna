@@ -229,10 +229,12 @@
   .score { font-family: var(--mono); }
   .empty { color: var(--muted); padding: 40px 0; text-align: center; }
   .empty .mark { display: block; width: 72px; height: 72px; margin: 0 auto 12px; opacity: .45; filter: saturate(.7); }
-  .event { display: grid; grid-template-columns: 150px 110px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
-  .event time { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  .event { display: grid; grid-template-columns: 52px 160px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .event time { color: var(--muted); font-variant-numeric: tabular-nums; }
   .event .type { font-weight: 600; }
-  .event ul { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
+  .event ul { margin: 4px 0 0; padding-left: 18px; }
+  .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 4px; }
+  .check { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; cursor: pointer; }
   .add { display: none; margin-bottom: 16px; }
   .add.open { display: block; }
   .add .row { display: flex; gap: 8px; margin-top: 8px; }
@@ -747,20 +749,49 @@ function costSection(us, tile) {
 }
 const PURPOSE = { extract: "Reading sessions for lessons", judge: "Comparing a lesson with existing rules", examples: "Writing example prompts", amend: "Adding to an existing rule", translate: "Translating rules", curate: "Tidy: reviewing the whole collection", merge: "Tidy: merging rules", reword: "Tidy: rewording a rule", generalise: "Tidy: one rule for several projects", reconcile: "Writing one rule from two" };
 
+const EVENT_KIND = { injected: "given", llm: "learning", learned: "learning", duplicate: "learning", amended: "learning", "learn-truncated": "learning", "learn-error": "learning", "examples-error": "learning", ineffective: "learning" };
+const EVENT_NAME = { injected: "Rules given", llm: "Model call", learned: "Session read", duplicate: "Lesson already known", amended: "Lesson added to", created: "Rule written", status: "Status changed", superseded: "Rule replaced", edited: "Rule edited", translated: "Rule translated", ineffective: "Rule not followed", tidy: "Tidy up", "tidy-dropped": "Tidy up: proposal dropped", "tidy-error": "Tidy up failed", "session-reset": "Session started over", conflict: "Rules disagree", "learn-truncated": "Long session cut", "learn-error": "Learning failed", "examples-error": "Examples failed" };
+const STATUS_NAME = { active: "in use", inbox: "waiting in the inbox", superseded: "replaced", rejected: "rejected", archived: "removed" };
+
 function renderActivity(list) {
   const byId = Object.fromEntries(state.notes.map((n) => [n.meta.id, n]));
-  api("/api/events?limit=300").then(({ events }) => {
-    if (!events.length) return list.replaceChildren(h("div", { class: "empty" }, mark(), "No activity yet."));
-    list.replaceChildren(...events.map((e) => {
-      let detail = "";
-      if (e.type === "injected") {
-        detail = h("div", {}, `${e.agent}${e.via === "action" ? ` · before ${e.tool || "an action"}` : e.via === "session" ? " · session start" : ""}${e.hits.length ? ` — ${e.hits.length} memor${e.hits.length === 1 ? "y" : "ies"}` : " — nothing relevant"}`,
-          e.hits.length ? h("ul", {}, e.hits.map((hit) => h("li", {}, `${hit.score.toFixed(3)} · ${byId[hit.id]?.body ?? hit.id}`))) : null);
-      } else if (e.type === "tidy") detail = `${e.expired} expired, ${e.suggestions} suggestions, ${e.proposals} proposals${e.lapsed ? `, ${e.lapsed} unreviewed lessons put away` : ""}`;
-      else if (e.type === "learned") detail = `${e.agent} via ${e.extractor}: ${e.created} new, ${e.duplicates} duplicate`;
-      else detail = [e.id && (byId[e.id]?.body ?? e.id), e.status, e.by && `→ ${byId[e.by]?.body ?? e.by}`, e.via].filter(Boolean).join(" · ");
-      return h("div", { class: "event" }, h("time", {}, new Date(e.ts).toLocaleString()), h("span", { class: "type" }, e.type), h("div", {}, detail));
-    }));
+  const rule = (id) => { const n = byId[id]; return n ? (n.body.length > 160 ? n.body.slice(0, 160) + "…" : n.body) : id; };
+  const k = (n) => (n >= 1e4 ? `${Math.round(n / 1e3)}k` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n || 0));
+  const detail = (e) => {
+    if (e.type === "injected") return h("div", {}, `${e.agent}${e.via === "action" ? `, before ${e.tool || "an action"}` : e.via === "session" ? ", at session start" : ", for a prompt"}${e.project ? ` in ${e.project}` : ""}`,
+      e.hits.length ? h("ul", {}, e.hits.map((hit) => h("li", { title: e.via === "session" ? "" : `match ${hit.score.toFixed(3)}` }, rule(hit.id)))) : h("div", { class: "muted" }, "No rule was close enough."));
+    if (e.type === "llm") return `${PURPOSE[e.purpose] || e.purpose || "A call"} with ${e.model}: ${k((e.input || 0) + (e.cacheRead || 0) + (e.cacheWrite || 0))} tokens in, ${k(e.output)} out${typeof e.cost === "number" ? `, $${e.cost < 0.01 ? e.cost.toFixed(4) : e.cost.toFixed(2)}` : ""}`;
+    if (e.type === "learned") return `${e.agent} session read by ${e.extractor}: ${e.created} new lesson${e.created === 1 ? "" : "s"}, ${e.duplicates} already known`;
+    if (e.type === "tidy") return `${e.expired} expired, ${e.suggestions} suggestions, ${e.proposals} proposals${e.lapsed ? `, ${e.lapsed} unreviewed lessons put away` : ""}`;
+    if (e.type === "status") return [h("div", {}, rule(e.id)), h("div", { class: "muted" }, `Now ${STATUS_NAME[e.status] || e.status}${e.why ? `: ${state.inbox.reasons[e.why] || e.why}` : e.reason ? ` (${e.reason})` : ""}`)];
+    if (e.type === "superseded") return [h("div", {}, rule(e.id)), h("div", { class: "muted" }, `Replaced by: ${rule(e.by)}`)];
+    if (e.type === "edited") return [h("div", {}, rule(e.id)), h("div", { class: "muted" }, `Changed: ${(e.changed || []).join(", ") || "text"}${e.via ? `, from the ${e.via}` : ""}`)];
+    if (e.type === "duplicate") return [h("div", {}, rule(e.of)), e.rejected ? h("div", { class: "muted" }, "You turned it down before, so it stays out.") : null];
+    if (e.type === "conflict") return [h("div", {}, rule(e.id)), h("div", { class: "muted" }, `Disagrees with: ${(e.with || []).map(rule).join(" / ")}`)];
+    if (e.type === "session-reset") return `After ${e.why === "compact" ? "compaction" : e.why || "a reset"}, the session gets its rules again.`;
+    if (e.error) return String(e.error);
+    return e.id ? rule(e.id) : e.of ? rule(e.of) : "";
+  };
+  const FILTERS = [["all", "Everything"], ["given", "Rules given"], ["learning", "Learning"], ["changes", "Changes to rules"]];
+  const kind = (e) => EVENT_KIND[e.type] || "changes";
+  api("/api/events?limit=1500").then(({ events }) => {
+    if (state.tab !== "activity") return;
+    if (!events.length) return list.replaceChildren(h("div", { class: "empty" }, mark(), "Nothing has happened yet. Activity shows up after your first session with an agent."));
+    const f = state.actFilter || "all";
+    const empty = events.filter((e) => e.type === "injected" && !e.hits.length).length;
+    const shown = events.filter((e) => (f === "all" || kind(e) === f) && (state.actEmpty || e.type !== "injected" || e.hits.length)).slice(0, 300);
+    const bar = h("div", { class: "filters" },
+      h("div", { class: "seg", role: "group", "aria-label": "Kind of activity" }, FILTERS.map(([id, label]) => h("button", { class: "btn", "aria-pressed": String(f === id), onclick: () => { state.actFilter = id; render(); } }, label))),
+      empty && f !== "learning" && f !== "changes" ? h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!state.actEmpty, onchange: (ev) => { state.actEmpty = ev.target.checked; render(); } }), `Show the ${empty} prompts that got no rule`) : null);
+    const out = [bar];
+    let day = "";
+    for (const e of shown) {
+      const d = new Date(e.ts), label = d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+      if (label !== day) { day = label; out.push(h("h2", {}, d.toDateString() === new Date().toDateString() ? "Today" : label)); }
+      out.push(h("div", { class: "event" }, h("time", { datetime: e.ts, title: d.toLocaleString() }, d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })), h("span", { class: "type" }, e.type === "created" && e.status === "inbox" ? "Lesson proposed" : EVENT_NAME[e.type] || e.type), h("div", {}, detail(e))));
+    }
+    if (!shown.length) out.push(h("div", { class: "empty" }, "Nothing of this kind yet."));
+    list.replaceChildren(...out);
   }).catch(showError);
 }
 
