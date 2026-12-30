@@ -1,6 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { Plugin } from "@opencode/plugin";
+// Types only: at runtime the SDK would bring some 200 packages to every install, and all that is
+// used of it, `Plugin.define`, returns its argument.
+import type { Plugin } from "@opencode/plugin";
 import {
   callServer,
   finishSession,
@@ -95,7 +97,7 @@ export async function injectBlock(g: Garuna, req: InjectRequest, call: typeof ca
   return g.inject(req);
 }
 
-export default Plugin.define({
+const plugin: Plugin.Plugin = {
   id: "zure-garuna",
   async setup(ctx) {
     if (process.env.GARUNA_SKIP === "1") return;
@@ -207,4 +209,6 @@ export default Plugin.define({
       garuna.close();
     };
   },
-});
+};
+
+export default plugin;

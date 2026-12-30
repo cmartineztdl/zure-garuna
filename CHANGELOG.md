@@ -15,6 +15,8 @@ entries come from the Conventional Commits since the previous tag.
 - The store and the config file are closed to other users of the machine. An
   existing store is closed the next time it is opened. Errors are no longer
   logged to `/tmp` when the config can't be read.
+- The npm package no longer installs OpenCode's plugin SDK, nor the packages
+  with known vulnerabilities that came with it.
 
 ## 0.2.0 (2026-12-28)
 

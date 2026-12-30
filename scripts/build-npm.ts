@@ -9,10 +9,9 @@ const out = join(root, "dist", "npm");
 const read = async (p: string) => JSON.parse(await Bun.file(join(root, p)).text());
 const cli = await read("packages/cli/package.json");
 const core = await read("packages/core/package.json");
-const opencode = await read("packages/adapter-opencode/package.json");
 
-// Not bundled: the model runtime has native parts, and OpenCode's plugin SDK must stay a real package.
-const external = ["@huggingface/transformers", "@opencode/plugin"];
+// Not bundled: the model runtime has native parts.
+const external = ["@huggingface/transformers"];
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, "bin"), { recursive: true });
@@ -85,7 +84,6 @@ writeFileSync(
       dependencies: {
         bun: "^1.3.0",
         "@huggingface/transformers": core.dependencies["@huggingface/transformers"],
-        "@opencode/plugin": opencode.devDependencies["@opencode/plugin"],
       },
       keywords: ["claude-code", "opencode", "memory", "coding-agents"],
       repository: { type: "git", url: "git+https://github.com/cmartineztdl/zure-garuna.git" },
